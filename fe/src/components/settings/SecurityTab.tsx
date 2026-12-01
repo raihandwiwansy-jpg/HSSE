@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { changePassword, changeEmail, toggleOtpForgot } from '@/lib/api/auth';
+import { changePassword, changeEmail } from '@/lib/api/auth';
 import Button from '@/components/ui/Button';
 import { toast } from 'react-toastify';
-import { ShieldAlert, KeyRound, Mail, ToggleLeft, ToggleRight, CheckCircle2, Lock } from 'lucide-react';
+import { KeyRound, Mail, Lock } from 'lucide-react';
 
 export default function SecurityTab() {
   const [passwordForm, setPasswordForm] = useState({
@@ -18,19 +18,14 @@ export default function SecurityTab() {
     password: '',
   });
 
-  const [requireOtp, setRequireOtp] = useState(true);
   const [loadingPassword, setLoadingPassword] = useState(false);
   const [loadingEmail, setLoadingEmail] = useState(false);
-  const [loadingOtp, setLoadingOtp] = useState(false);
 
   useEffect(() => {
     const userStr = localStorage.getItem('user');
     if (userStr) {
       try {
         const user = JSON.parse(userStr);
-        if (typeof user.require_otp_forgot_password !== 'undefined') {
-          setRequireOtp(user.require_otp_forgot_password);
-        }
         setEmailForm((prev) => ({ ...prev, email: user.email || '' }));
       } catch (e) {
         console.error('Failed parsing user from localStorage', e);
@@ -109,30 +104,6 @@ export default function SecurityTab() {
       toast.error(msg);
     } finally {
       setLoadingEmail(false);
-    }
-  };
-
-  const handleToggleOtp = async () => {
-    setLoadingOtp(true);
-    const newValue = !requireOtp;
-    try {
-      const res = await toggleOtpForgot(newValue);
-      if (res.success) {
-        setRequireOtp(newValue);
-        toast.success(res.message || 'Preferensi verifikasi keamanan berhasil diperbarui');
-        // Update localstorage user otp setting
-        const userStr = localStorage.getItem('user');
-        if (userStr) {
-          const user = JSON.parse(userStr);
-          user.require_otp_forgot_password = newValue;
-          localStorage.setItem('user', JSON.stringify(user));
-        }
-      }
-    } catch (err: any) {
-      const msg = err?.message || err?.response?.data?.message || 'Gagal memperbarui preferensi';
-      toast.error(msg);
-    } finally {
-      setLoadingOtp(false);
     }
   };
 
@@ -241,42 +212,6 @@ export default function SecurityTab() {
                 </Button>
               </div>
             </form>
-          </div>
-
-          {/* Forgot Password OTP Verification Setting */}
-          <div className="bg-white dark:bg-[#12121E] rounded-2xl border border-gray-200 dark:border-gray-800 p-5 space-y-4 shadow-sm">
-            <h3 className="text-sm font-bold text-gray-800 dark:text-white flex items-center gap-2 border-b border-gray-100 dark:border-gray-800 pb-3">
-              <ShieldAlert size={16} className="text-[#1A365D] dark:text-blue-400" />
-              Verifikasi Keamanan
-            </h3>
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-gray-800 dark:text-white">
-                  Verifikasi Email Saat Lupa Password
-                </p>
-                <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-relaxed">
-                  Jika diaktifkan, Anda harus memasukkan kode OTP 6 digit yang dikirim ke email Anda untuk mereset password. Jika dinonaktifkan, Anda dapat langsung membuat password baru.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleToggleOtp}
-                disabled={loadingOtp}
-                className="text-[#1A365D] dark:text-blue-400 focus:outline-none transition-all active:scale-95 shrink-0"
-              >
-                {loadingOtp ? (
-                  <span className="block w-6 h-6 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
-                ) : requireOtp ? (
-                  <ToggleRight size={36} className="text-green-500" />
-                ) : (
-                  <ToggleLeft size={36} className="text-gray-400 dark:text-gray-600" />
-                )}
-              </button>
-            </div>
-            <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/30 rounded-xl p-3 text-[10px] text-blue-800 dark:text-blue-300 flex items-start gap-2">
-              <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
-              <p>Preferensi ini dapat diubah sewaktu-waktu sesuai dengan tingkat kenyamanan dan keamanan Anda.</p>
-            </div>
           </div>
         </div>
       </div>

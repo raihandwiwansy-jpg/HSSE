@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
-import { getNextSequence } from '@/lib/api/permit';
 import Input from '@/components/ui/Input';
 import MasterSelect from '@/components/ui/MasterSelect';
 import DynamicFields from './DynamicFields';
 import PermitApprovalTable from './PermitApprovalTable';
+import { usePermitFormAccess } from './PermitFormContext';
 
 interface GwpFormProps {
   data: Record<string, unknown>;
@@ -20,7 +19,7 @@ const CHECKLIST_PEMOHON = [
   'Perlakuan lain yang dilakukan, sebutkan',
 ];
 
-const CHECKLIST_HSE = [
+export const CHECKLIST_HSE = [
   'Daerah kerja telah diperiksa dari kebocoran atau bahaya lain dan telah dipasang tanda-tanda yang benar termasuk arah angin',
   'Semua tindakan pencegahan untuk bahaya listrik, steam, hidrolik dll telah diperiksa dan diberi label',
   'Persyaratan penerangan daerah kerja telah memenuhi standar/layak',
@@ -49,18 +48,14 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
   const hse = (data.checklist_hse as string[]) || [];
   const ppe = (data.ppe_checklist as string[]) || [];
 
-  useEffect(() => {
-    const fetch = async () => {
-      try {
-        const res = await getNextSequence('permit_number', 'gwp');
-        const num = res?.data?.data?.next;
-        if (num && !data.nomor_gwp) {
-          onChange({...data, nomor_gwp: num});
-        }
-      } catch {}
-    };
-    fetch();
-  }, []);
+  // Who fills what (INLHO/HSE-DP/011):
+  //   section A, B        the request, written on its own page and locked here
+  //   section C left, D   pemohon; D can be corrected by HSE while verifying
+  //   section C right     HSE, ticked when HSE approves
+  //   section E, F        signed in the app at each approval or revalidation
+  const { mode } = usePermitFormAccess();
+  const pemohonCanEdit = mode === 'fill';
+  const hseCanEdit = mode === 'hse';
 
   const toggle = (item: string, list: string[], key: string) => {
     const next = list.includes(item) ? list.filter(i => i !== item) : [...list, item];
@@ -80,7 +75,7 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
       </div>
 
       {/* Section A */}
-      <Section title="SECTION A: Identitas Permintaan Izin Kerja">
+      <Section title="SECTION A: Identitas Permintaan Izin Kerja" locked note="Dari permintaan izin">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input label="Tanggal *" name="tanggal" type="date" value={(data.tanggal as string) || ''} onChange={(e) => update('tanggal', e.target.value)} register={() => ({})} />
           <div className="grid grid-cols-2 gap-2">
@@ -103,7 +98,7 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
       </Section>
 
       {/* Section B */}
-      <Section title="SECTION B: Identitas Pekerjaan">
+      <Section title="SECTION B: Identitas Pekerjaan" locked note="Dari permintaan izin">
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">Deskripsi jenis pekerjaan *</label>
@@ -117,7 +112,7 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
       </Section>
 
       {/* Section C - Daftar Keselamatan (Two-Column Table Layout) */}
-      <Section title="SECTION C: Daftar Keselamatan">
+      <Section title="SECTION C: Daftar Keselamatan" note="Kolom HSSE dicentang HSSE saat verifikasi">
         <div className="overflow-x-auto">
           <table className="w-full text-xs border border-gray-300 dark:border-gray-600">
             <thead>
@@ -144,6 +139,7 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
                     <input
                       type="checkbox"
                       checked={pemohon.includes(item)}
+                      disabled={!pemohonCanEdit}
                       onChange={() => toggle(item, pemohon, 'checklist_pemohon')}
                       className="rounded text-blue-500 w-4 h-4"
                     />
@@ -156,7 +152,8 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
                       <input
                         type="checkbox"
                         checked={hse.includes(CHECKLIST_HSE[i])}
-                        onChange={() => toggle(CHECKLIST_HSE[i], hse, 'checklist_hse')}
+                        disabled
+                        readOnly
                         className="rounded text-blue-500 w-4 h-4"
                       />
                     ) : null}
@@ -169,7 +166,7 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
       </Section>
 
       {/* Section D - Peralatan Keamanan (PPE Grid) */}
-      <Section title="SECTION D: Peralatan Keamanan (APD)">
+      <Section title="SECTION D: Peralatan Keamanan (APD)" locked={!pemohonCanEdit && !hseCanEdit}>
         <div className="overflow-x-auto">
           <table className="w-full text-xs border border-gray-300 dark:border-gray-600">
             <thead>
@@ -217,7 +214,7 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
       </Section>
 
       {/* Section E - Persetujuan Izin (4-Role Approval Table) */}
-      <Section title="SECTION E: Persetujuan Izin">
+      <Section title="SECTION E: Persetujuan Izin" note="Nama dan tanggal terisi saat tiap pihak menyetujui di aplikasi">
         <PermitApprovalTable
           data={data}
           update={update}
@@ -260,6 +257,7 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
       </Section>
 
       {/* Dynamic Fields from Master Config */}
+      <fieldset disabled={!pemohonCanEdit} className="min-w-0 border-0 p-0 m-0">
       <DynamicFields
         permitType="gwp"
         data={data}
@@ -283,9 +281,10 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
           'validasi_paraf_1','validasi_paraf_2','validasi_paraf_3',
         ]}
       />
+      </fieldset>
 
       {/* Section F - Validasi Ulang (Shift Table) */}
-      <Section title="SECTION F: Validasi Ulang">
+      <Section title="SECTION F: Validasi Ulang" locked note="Terisi dari validasi ulang di aplikasi">
         <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-2 italic">Penilaian pada awal shift kerja berikutnya - Izin kerja Umum hanya berlaku 1 hari (3 shift)</p>
         <div className="overflow-x-auto">
           <table className="w-full text-[11px] border border-gray-300 dark:border-gray-600">
@@ -335,29 +334,16 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, locked = false, note }: { title: string; children: React.ReactNode; locked?: boolean; note?: string }) {
   return (
     <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-3 sm:p-4 space-y-3 border border-gray-200 dark:border-gray-700">
-      <h4 className="font-bold text-gray-800 dark:text-white text-xs sm:text-sm border-b-2 border-gray-200 dark:border-gray-700 pb-2 uppercase tracking-wide">{title}</h4>
-      {children}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b-2 border-gray-200 dark:border-gray-700 pb-2">
+        <h4 className="font-bold text-gray-800 dark:text-white text-xs sm:text-sm uppercase tracking-wide">{title}</h4>
+        {note && <span className="text-[10px] text-gray-500 dark:text-gray-400">{note}</span>}
+      </div>
+      <fieldset disabled={locked} className="min-w-0 border-0 p-0 m-0 space-y-3 disabled:opacity-80">
+        {children}
+      </fieldset>
     </div>
-  );
-}
-
-function ApprovalRow({
-  label, statement, tanggalField, namaField, jabatanField, parafField, data, update, bgClass, disableName = true,
-}: {
-  label: string; statement: string; tanggalField: string; namaField: string; jabatanField: string; parafField: string;
-  data: Record<string, unknown>; update: (key: string, value: unknown) => void; bgClass: string; disableName?: boolean;
-}) {
-  return (
-    <tr>
-      <td className={`border border-gray-300 dark:border-gray-600 px-3 py-2 font-semibold text-gray-700 dark:text-gray-300 ${bgClass}`}>{label}</td>
-      <td className={`border border-gray-300 dark:border-gray-600 px-3 py-2 text-[11px] text-gray-600 dark:text-gray-400 italic ${bgClass}`}>{statement}</td>
-      <td className="border border-gray-300 dark:border-gray-600 px-2 py-1"><input type="date" className="hse-input text-xs px-2 py-1" value={(data[tanggalField] as string) || ''} onChange={(e) => update(tanggalField, e.target.value)} /></td>
-      <td className="border border-gray-300 dark:border-gray-600 px-2 py-1"><input type="text" className={`hse-input text-xs px-2 py-1 ${disableName ? 'opacity-70 cursor-not-allowed' : ''}`} value={(data[namaField] as string) || ''} onChange={(e) => update(namaField, e.target.value)} disabled={disableName} placeholder="Nama" /></td>
-      <td className="border border-gray-300 dark:border-gray-600 px-2 py-1"><input type="text" className="hse-input text-xs px-2 py-1" value={(data[jabatanField] as string) || ''} onChange={(e) => update(jabatanField, e.target.value)} placeholder="Jabatan" /></td>
-      <td className="border border-gray-300 dark:border-gray-600 px-2 py-1"><input readOnly className="hse-input text-xs px-2 py-1 opacity-60" value={(data[parafField] as string) || ''} placeholder="Paraf" /></td>
-    </tr>
   );
 }

@@ -463,7 +463,7 @@ class DashboardController extends Controller
         $usersActive = (clone $usersQuery)->where('created_at', '>=', now()->subDays(30))->count();
 
         // ========== RECENT ACTIVITIES ==========
-        $recentPermits = \App\Models\Permit::with('user:id,name')->latest()->take(5)->get()->map(function ($p) {
+        $recentPermits = \App\Models\Permit::with('user:id,name')->whereNull('parent_id')->latest()->take(5)->get()->map(function ($p) {
             return ['type' => 'permit', 'id' => $p->id, 'title' => $p->judul, 'status' => $p->status, 'user' => $p->user?->name, 'time' => $p->created_at];
         });
         $recentInsiden = Insiden::with('user:id,name')->latest()->take(5)->get()->map(function ($i) {
@@ -648,9 +648,9 @@ class DashboardController extends Controller
         $ptwQuery = \App\Models\Permit::query();
         $ptwStatus = [
             ['name' => 'Draft', 'value' => (clone $ptwQuery)->where('status', 'draft')->count()],
-            ['name' => 'Submitted', 'value' => (clone $ptwQuery)->where('status', 'submitted')->count()],
-            ['name' => 'Approved', 'value' => (clone $ptwQuery)->whereIn('status', ['approved', 'hse_approved', 'supervisor_approved'])->count()],
-            ['name' => 'Rejected', 'value' => (clone $ptwQuery)->whereIn('status', ['rejected', 'hse_rejected', 'supervisor_rejected'])->count()],
+            ['name' => 'Submitted', 'value' => (clone $ptwQuery)->whereIn('status', ['submitted', 'need_forms', 'forms_submitted', 'hse_approved'])->count()],
+            ['name' => 'Approved', 'value' => (clone $ptwQuery)->whereIn('status', ['active', 'finish_reported', 'hse_closed'])->count()],
+            ['name' => 'Rejected', 'value' => (clone $ptwQuery)->where('status', 'rejected')->count()],
             ['name' => 'Completed', 'value' => (clone $ptwQuery)->where('status', 'completed')->count()]
         ];
 

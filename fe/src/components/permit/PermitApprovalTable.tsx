@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermitFormAccess } from './PermitFormContext';
+
 interface ApprovalRowConfig {
   label: string;
   statement?: string;
@@ -33,23 +35,28 @@ function ApprovalCell({
   field: string; type?: string; data: Record<string, unknown>;
   update: (k: string, v: unknown) => void; placeholder?: string;
 }) {
+  const { autoFields } = usePermitFormAccess();
   const isParaf = field.toLowerCase().includes('paraf');
-  const actualPlaceholder = isParaf ? '(Tanda tangan manual)' : placeholder;
+  // Signature rows are filled by the system when that person approves in the app.
+  const isAuto = autoFields.has(field);
+  const locked = isParaf || isAuto;
+  const actualPlaceholder = isParaf ? '(Tanda tangan manual)' : isAuto ? 'Terisi saat disahkan' : placeholder;
 
   return (
     <td className="border border-gray-300 dark:border-gray-600 px-2 py-1">
       <input
-        type={type || 'text'}
+        // An empty date input shows "dd/mm/yyyy"; show the hint instead until it is signed.
+        type={isAuto && !data[field] ? 'text' : type || 'text'}
         className={`hse-input text-xs px-2 py-1 ${
-          isParaf
+          locked
             ? 'opacity-60 cursor-not-allowed select-none'
             : ''
         }`}
         value={isParaf ? '' : (data[field] as string) || ''}
-        onChange={(e) => !isParaf && update(field, e.target.value)}
+        onChange={(e) => !locked && update(field, e.target.value)}
         placeholder={actualPlaceholder}
-        readOnly={isParaf}
-        disabled={isParaf}
+        readOnly={locked}
+        disabled={locked}
       />
     </td>
   );

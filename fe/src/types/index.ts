@@ -4,6 +4,10 @@ export interface User {
   name: string;
   email: string;
   role: 'admin' | 'user' | 'supervisor' | 'kasubag' | 'audit';
+  tipe_akun?: 'karyawan' | 'kontraktor';
+  employee_id?: string | null;
+  jabatan?: string | null;
+  perusahaan?: string | null;
   tempat_lahir?: string;
   tanggal_lahir?: string;
   no_hp?: string;
@@ -263,45 +267,126 @@ export interface LoginResponse {
 
 export type PermitJenis = 'gwp' | 'hwp' | 'cse' | 'elp' | 'ewp' | 'lwp' | 'rwp' | 'whp';
 
+// Staged flow (INLHO/HSE-DP/011): request -> HSE review -> forms -> HSE -> pemilik lokasi -> work -> closing.
 export type PermitStatus =
   | 'draft'
   | 'submitted'
-  | 'supervisor_approved'
-  | 'supervisor_rejected'
+  | 'need_forms'
+  | 'forms_submitted'
   | 'hse_approved'
-  | 'hse_rejected'
-  | 'work_ready'
-  | 'completed';
+  | 'active'
+  | 'finish_reported'
+  | 'hse_closed'
+  | 'completed'
+  | 'rejected';
+
+export interface PermitSignature {
+  user_id: number;
+  nama: string;
+  jabatan?: string | null;
+  at: string;
+}
+
+export interface PermitRevalidation {
+  no: number;
+  shift: string;
+  tanggal: string;
+  pukul: string;
+  pemohon: PermitSignature;
+  hse: PermitSignature | null;
+  pemilik: PermitSignature | null;
+}
+
+export interface PermitWorkflowData {
+  filled?: boolean;
+  hse_review?: PermitSignature & { catatan?: string | null };
+  hse_verification?: Record<string, unknown>;
+  signatures?: Partial<Record<'pemohon' | 'hse' | 'pemilik', PermitSignature | null>>;
+  revalidations?: PermitRevalidation[];
+  history?: { at: string; user_id: number; by: string; action: string; catatan?: string | null }[];
+}
+
+/** What the logged-in user may do with a permit package right now (decided by the backend). */
+export interface PermitAbilities {
+  edit_request: boolean;
+  submit: boolean;
+  delete: boolean;
+  hse_review: boolean;
+  fill_forms: boolean;
+  submit_forms: boolean;
+  hse_verify: boolean;
+  edit_hse_fields: boolean;
+  owner_approve: boolean;
+  request_revalidation: boolean;
+  hse_revalidate: boolean;
+  owner_revalidate: boolean;
+  report_finish: boolean;
+  hse_close: boolean;
+  owner_close: boolean;
+}
+
+export interface LocationOwner {
+  id: number;
+  location_id: number;
+  employee_id: string;
+  nama: string;
+  jabatan?: string | null;
+  unit?: string | null;
+  email?: string | null;
+}
+
+export interface PermitLocation {
+  id: number;
+  name: string;
+  owners?: LocationOwner[];
+}
 
 export interface Permit {
   id: number;
   user_id: number;
+  /** Null for a GWP; special permits point at the GWP that required them. */
+  parent_id?: number | null;
   permit_number: string;
   jenis: PermitJenis;
   judul: string;
   lokasi: string;
+  location_id?: number | null;
   deskripsi?: string;
   tanggal: string;
   pukul_mulai?: string;
   pukul_selesai?: string;
   departemen?: string;
   status: PermitStatus;
+  required_permits?: PermitJenis[] | null;
+  jsa_required?: boolean;
   jsa_id?: number;
   catatan?: string;
   catatan_reject?: string;
   submitted_at?: string;
-  supervisor_approved_at?: string;
-  supervisor_rejected_at?: string;
+  hse_reviewed_at?: string;
+  forms_submitted_at?: string;
   hse_approved_at?: string;
-  hse_rejected_at?: string;
-  work_ready_at?: string;
+  owner_approved_at?: string;
+  rejected_at?: string;
+  finish_reported_at?: string;
+  hse_closed_at?: string;
   completed_at?: string;
   completion_data?: Record<string, unknown>;
+  workflow_data?: PermitWorkflowData | null;
   created_at: string;
   updated_at: string;
   user?: User;
   jsa?: Jsa;
   detail?: PermitDetail;
+  location?: PermitLocation | null;
+  children?: Permit[];
+  abilities?: PermitAbilities;
+  /** detail_data keys the pemohon cannot write. */
+  protected_fields?: string[];
+  /** detail_data keys of the approval rows the system fills. */
+  signature_fields?: string[];
+  pending_revalidation?: PermitRevalidation | null;
+  needs_action?: boolean;
 }
 
 export interface PermitDetail {
@@ -310,18 +395,6 @@ export interface PermitDetail {
   detail_data: Record<string, unknown>;
   created_at: string;
   updated_at: string;
-}
-
-export interface PermitStatusCounts {
-  total: number;
-  draft: number;
-  submitted: number;
-  supervisor_approved: number;
-  supervisor_rejected: number;
-  hse_approved: number;
-  hse_rejected: number;
-  work_ready: number;
-  completed: number;
 }
 
 // ========================================

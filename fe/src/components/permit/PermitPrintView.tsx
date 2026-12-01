@@ -1231,8 +1231,9 @@ function RwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
             <th style={{ ...S.appTh, width: '25%' }}>Tanggal</th>
           </tr></thead>
           <tbody>
-            <tr><td style={{ ...S.appTd, fontWeight: 600 }}>Dari (Pembuat Izin)</td><td style={S.appTd}><V v={det.dari_pembuat_izin} /></td><td style={S.appTd}></td><td style={S.appTd}></td></tr>
-            <tr><td style={{ ...S.appTd, fontWeight: 600 }}>Kepada (Pemohon)</td><td style={S.appTd}><V v={det.kepada_pemohon_izin} /></td><td style={S.appTd}></td><td style={S.appTd}></td></tr>
+            <tr><td style={{ ...S.appTd, fontWeight: 600 }}>Dari (Pembuat Izin)</td><td style={S.appTd}><V v={det.dari_pembuat_izin} /></td><td style={S.appTd}></td><td style={S.appTd}><V v={det.rwp_pemberi_tgl} /></td></tr>
+            <tr><td style={{ ...S.appTd, fontWeight: 600 }}>Kepada (Pemohon)</td><td style={S.appTd}><V v={det.kepada_pemohon_izin || det.pemohon_nama} /></td><td style={S.appTd}></td><td style={S.appTd}><V v={det.rwp_pemohon_tgl} /></td></tr>
+            <tr><td style={{ ...S.appTd, fontWeight: 600 }}>Pemilik Lokasi</td><td style={S.appTd}><V v={det.rwp_pemilik_nama} /></td><td style={S.appTd}></td><td style={S.appTd}><V v={det.rwp_pemilik_tgl} /></td></tr>
             <tr><td style={{ ...S.appTd, fontWeight: 600 }}>HSE</td><td style={S.appTd}><V v={det.diketahui_hse} /></td><td style={S.appTd}></td><td style={S.appTd}></td></tr>
             <tr><td style={{ ...S.appTd, fontWeight: 600 }}>QC</td><td style={S.appTd}><V v={det.diketahui_qc} /></td><td style={S.appTd}></td><td style={S.appTd}></td></tr>
           </tbody>

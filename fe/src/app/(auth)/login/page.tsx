@@ -180,12 +180,9 @@ export default function LoginPage() {
                 <input type="checkbox" className={`w-4 h-4 rounded ${isDark ? 'border-slate-700 bg-slate-800' : 'border-slate-300 bg-white'} text-blue-500 focus:ring-blue-500/50`} />
                 <span className={`text-xs transition-colors ${isDark ? 'text-slate-400 group-hover:text-slate-200' : 'text-slate-500 group-hover:text-slate-700'}`}>Ingat saya</span>
               </label>
-              <Link
-                href="/forgot-password"
-                className={`text-xs font-semibold transition-colors ${isDark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-700'}`}
-              >
-                Lupa password?
-              </Link>
+              <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                Lupa password? Hubungi Admin HSE.
+              </span>
             </div>
 
             {/* Animated Masuk Button */}
@@ -228,6 +225,19 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          {/* Karyawan masuk lewat portal InTes; form di atas untuk akun kontraktor dari Admin HSE. */}
+          <div className="mt-5 space-y-2">
+            <a
+              href={process.env.NEXT_PUBLIC_PORTAL_URL || 'https://portal.inl.co.id'}
+              className={`flex items-center justify-center gap-2 w-full py-3 rounded-xl text-sm font-semibold border transition-colors ${isDark ? 'border-slate-700 text-slate-200 hover:bg-slate-800' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}
+            >
+              <Shield size={16} /> Masuk lewat Portal InTes
+            </a>
+            <p className={`text-[11px] text-center leading-relaxed ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+              Karyawan masuk lewat Portal InTes. Kontraktor memakai email dan password dari Admin HSE.
+            </p>
+          </div>
 
           <div className="mt-6 text-center">
             <Link href="/" className={`text-xs font-medium transition-colors flex items-center justify-center gap-1 ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-800'}`}>

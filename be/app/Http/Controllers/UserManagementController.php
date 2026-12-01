@@ -28,6 +28,10 @@ class UserManagementController extends Controller
             $query->where('role', $request->role);
         }
 
+        if ($request->tipe_akun) {
+            $query->where('tipe_akun', $request->tipe_akun);
+        }
+
         $users = $query->latest()->paginate($request->per_page ?? 10);
 
         return response()->json([
@@ -48,6 +52,10 @@ class UserManagementController extends Controller
             'role' => 'required|in:user,supervisor,admin,audit,kasubag',
             'no_hp' => 'nullable|string|max:20',
             'departemen' => 'nullable|string|max:100',
+            'jabatan' => 'nullable|string|max:255',
+            'tipe_akun' => 'nullable|in:karyawan,kontraktor',
+            'perusahaan' => 'nullable|required_if:tipe_akun,kontraktor|string|max:255',
+            'is_active' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -65,9 +73,13 @@ class UserManagementController extends Controller
             'password' => Hash::make($request->password),
             'tempat_lahir' => $request->tempat_lahir,
             'tanggal_lahir' => $request->tanggal_lahir,
-            'role' => $request->role,
+            'role' => $this->roleFor($request),
             'no_hp' => $request->no_hp,
             'departemen' => $request->departemen,
+            'jabatan' => $request->jabatan,
+            'tipe_akun' => $request->input('tipe_akun', 'karyawan'),
+            'perusahaan' => $request->perusahaan,
+            'is_active' => $request->boolean('is_active', true),
         ]);
 
         return response()->json([
@@ -100,6 +112,10 @@ class UserManagementController extends Controller
             'role' => 'required|in:user,supervisor,admin,audit,kasubag',
             'no_hp' => 'nullable|string|max:20',
             'departemen' => 'nullable|string|max:100',
+            'jabatan' => 'nullable|string|max:255',
+            'tipe_akun' => 'nullable|in:karyawan,kontraktor',
+            'perusahaan' => 'nullable|required_if:tipe_akun,kontraktor|string|max:255',
+            'is_active' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -110,12 +126,25 @@ class UserManagementController extends Controller
             ], 422);
         }
 
-        $data = $request->except('password');
+        $data = $request->only([
+            'username', 'name', 'email', 'tempat_lahir', 'tanggal_lahir', 'no_hp',
+            'departemen', 'jabatan', 'tipe_akun', 'perusahaan',
+        ]);
+        $data['role'] = $this->roleFor($request);
+        if ($request->has('is_active')) {
+            $data['is_active'] = $request->boolean('is_active');
+        }
         if ($request->filled('password')) {
             $data['password'] = Hash::make($request->password);
         }
 
         $user->update($data);
+
+        // A deactivated account, or one whose password admin just reset, must
+        // not keep working on an old token.
+        if (!$user->is_active || $request->filled('password')) {
+            $user->tokens()->delete();
+        }
 
         return response()->json([
             'success' => true,
@@ -142,6 +171,12 @@ class UserManagementController extends Controller
             'success' => true,
             'message' => 'User berhasil dihapus',
         ]);
+    }
+
+    /** Contractors are always applicants: they never get an approver role. */
+    private function roleFor(Request $request): string
+    {
+        return $request->input('tipe_akun') === 'kontraktor' ? 'user' : $request->role;
     }
 
     public function roles()

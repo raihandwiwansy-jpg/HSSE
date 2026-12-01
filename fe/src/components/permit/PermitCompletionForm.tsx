@@ -8,6 +8,7 @@ import { CircleCheck, Lock, X } from 'lucide-react';
 
 interface PermitCompletionFormProps {
   jenis: PermitJenis;
+  /** Whose part is being signed: user = pemohon, admin = HSSE, supervisor = pemilik lokasi. */
   userRole: 'user' | 'supervisor' | 'admin';
   completionData: Record<string, unknown>;
   onChange: (d: Record<string, unknown>) => void;
@@ -94,7 +95,7 @@ export default function PermitCompletionForm({ jenis, userRole, completionData, 
   const renderUserSection = () => (
     <div className={`rounded-xl border-2 p-4 space-y-3 ${isUserDone ? 'border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-900/10' : 'border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-900/10'}`}>
       <div className="flex items-center justify-between">
-        <h4 className="font-bold text-xs sm:text-sm text-gray-800 dark:text-white uppercase tracking-wide">A. Pemohon Izin (User)</h4>
+        <h4 className="font-bold text-xs sm:text-sm text-gray-800 dark:text-white uppercase tracking-wide">A. Pemohon Izin</h4>
         {isUserDone ? (
           <span className="text-[10px] font-semibold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">Selesai</span>
         ) : userRole === 'user' ? (
@@ -142,17 +143,17 @@ export default function PermitCompletionForm({ jenis, userRole, completionData, 
   const renderSupervisorSection = () => (
     <div className={`rounded-xl border-2 p-4 space-y-3 ${isSupervisorDone ? 'border-green-200 dark:border-green-800 bg-green-50/50 dark:bg-green-900/10' : userRole === 'supervisor' ? 'border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-900/10' : 'border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50'}`}>
       <div className="flex items-center justify-between">
-        <h4 className="font-bold text-xs sm:text-sm text-gray-800 dark:text-white uppercase tracking-wide">B. Pemilik Lokasi (Supervisor)</h4>
+        <h4 className="font-bold text-xs sm:text-sm text-gray-800 dark:text-white uppercase tracking-wide">B. Pemilik Lokasi</h4>
         {isSupervisorDone ? (
           <span className="text-[10px] font-semibold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">Selesai</span>
         ) : userRole === 'supervisor' ? (
           <span className="text-[10px] font-semibold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">Diisi Oleh Anda</span>
-        ) : !isUserDone ? (
-          <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full flex items-center gap-1"><Lock size={10}/> Menunggu User</span>
+        ) : !isAdminDone ? (
+          <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full flex items-center gap-1"><Lock size={10}/> Menunggu HSSE</span>
         ) : null}
       </div>
       <p className="text-[11px] text-gray-600 dark:text-gray-400 italic">&quot;{stmt.pemilik}&quot;</p>
-      {(userRole === 'supervisor' || (isUserDone && !isSupervisorDone && userRole === 'admin')) ? (
+      {userRole === 'supervisor' ? (
         <>
           <Input label="Tanggal" name="supervisor_tanggal" type="date" value={(completionData.supervisor_tanggal as string) || new Date().toISOString().split('T')[0]} onChange={(e) => u('supervisor_tanggal', e.target.value)} register={() => ({})} />
           <Input label="Nama Supervisor/Pemilik Lokasi" name="supervisor_nama" value={(completionData.supervisor_nama as string) || ''} onChange={(e) => u('supervisor_nama', e.target.value)} register={() => ({})} placeholder="Nama lengkap" />
@@ -176,8 +177,8 @@ export default function PermitCompletionForm({ jenis, userRole, completionData, 
           <span className="text-[10px] font-semibold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">Selesai</span>
         ) : userRole === 'admin' ? (
           <span className="text-[10px] font-semibold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full">Diisi Oleh Anda</span>
-        ) : !isSupervisorDone ? (
-          <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full flex items-center gap-1"><Lock size={10}/> Menunggu Supervisor</span>
+        ) : !isUserDone ? (
+          <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full flex items-center gap-1"><Lock size={10}/> Menunggu Pemohon</span>
         ) : null}
       </div>
       <p className="text-[11px] text-gray-600 dark:text-gray-400 italic">&quot;{stmt.pemberi}&quot;</p>
@@ -221,7 +222,7 @@ export default function PermitCompletionForm({ jenis, userRole, completionData, 
           </div>
           <div>
             <h3 className="font-bold text-gray-800 dark:text-white text-sm sm:text-base">{title}</h3>
-            <p className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Diisi oleh masing-masing role sesuai urutan</p>
+            <p className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Disahkan berurutan: pemohon, HSSE, lalu pemilik lokasi</p>
           </div>
         </div>
         {onCancel && (
@@ -238,18 +239,18 @@ export default function PermitCompletionForm({ jenis, userRole, completionData, 
 
       {/* Status Summary */}
       <div className="flex items-center gap-2 flex-wrap">
-        <StatusDot label="User" done={isUserDone} />
+        <StatusDot label="Pemohon" done={isUserDone} />
         <div className="w-6 h-px bg-gray-300 dark:bg-gray-600" />
-        <StatusDot label="Supervisor" done={isSupervisorDone} />
+        <StatusDot label="HSSE" done={isAdminDone} />
         <div className="w-6 h-px bg-gray-300 dark:bg-gray-600" />
-        <StatusDot label="Admin" done={isAdminDone} />
+        <StatusDot label="Pemilik Lokasi" done={isSupervisorDone} />
       </div>
 
       {/* Role Sections */}
       <div className="space-y-3">
         {renderUserSection()}
-        {renderSupervisorSection()}
         {renderAdminSection()}
+        {renderSupervisorSection()}
       </div>
 
       {/* Special sections per permit type */}
@@ -284,7 +285,7 @@ export default function PermitCompletionForm({ jenis, userRole, completionData, 
           if (onSubmitRole) onSubmitRole(userRole);
           onSubmit(mergedData);
         }} isLoading={isPending}>
-          <CircleCheck size={14} /> Kirim & Tandai Selesai
+          <CircleCheck size={14} /> {userRole === 'user' ? 'Laporkan Pekerjaan Selesai' : 'Sahkan Penyelesaian'}
         </Button>
         {onCancel && (
           <Button variant="outline" size="sm" onClick={onCancel}>

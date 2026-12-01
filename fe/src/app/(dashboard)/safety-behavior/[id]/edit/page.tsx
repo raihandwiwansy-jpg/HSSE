@@ -80,7 +80,7 @@ export default function EditSafetyBehaviorPage() {
     queryKey: ['locations'],
     queryFn: async () => {
       const res = await axios.get('/locations');
-      return res.data;
+      return res.data.data;
     }
   });
 

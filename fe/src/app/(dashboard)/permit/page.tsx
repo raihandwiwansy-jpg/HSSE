@@ -2,12 +2,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getPermits, deletePermit, getPermitStatusCounts } from '@/lib/api/permit';
-import { Permit, PermitStatusCounts } from '@/types';
+import { getPermits, deletePermit } from '@/lib/api/permit';
+import { Permit } from '@/types';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { toast } from 'react-toastify';
-import { Plus, Search, Eye, Edit, Trash2, FileText, ChevronLeft, ChevronRight, CheckCircle, XCircle, Send, FileCheck, LayoutGrid, List, Clock } from 'lucide-react';
+import { Plus, Search, Eye, Edit, Trash2, FileText, ChevronLeft, ChevronRight, LayoutGrid, List, BellRing } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import Modal from '@/components/ui/Modal';
 import WifiLoader from '@/components/ui/WifiLoader';
@@ -38,24 +38,14 @@ export default function PermitListPage() {
     queryKey: ['permits', search, statusF, jenisF, page],
     queryFn: () => getPermits({ search, status: statusF, jenis: jenisF, page, per_page: 10 }),
   });
-  const { data: countsData } = useQuery({ queryKey: ['permit-status-counts'], queryFn: () => getPermitStatusCounts() });
-
   const delMut = useMutation({ mutationFn: deletePermit, onSuccess: () => { qc.invalidateQueries({ queryKey: ['permits'] }); qc.invalidateQueries({ queryKey: ['permit-status-counts'] }); toast.success('Permit dihapus'); }, onError: () => toast.error('Gagal hapus') });
 
   const permits: Permit[] = data?.data?.data || [];
   const pg = data?.data?.pagination;
-  const c: PermitStatusCounts = countsData?.data?.data || { total:0,draft:0,submitted:0,supervisor_approved:0,supervisor_rejected:0,hse_approved:0,hse_rejected:0,work_ready:0,completed:0 };
 
-  const statusFilters = [
-    { l:'Semua', v:'', ic:<FileText size={14}/>, bg:'bg-gray-500', count:c.total },
-    { l:'Draft', v:'draft', ic:<FileCheck size={14}/>, bg:'bg-gray-400', count:c.draft },
-    { l:'Submit', v:'submitted', ic:<Send size={14}/>, bg:'bg-amber-500', count:c.submitted },
-    { l:'SPV OK', v:'supervisor_approved', ic:<CheckCircle size={14}/>, bg:'bg-blue-500', count:c.supervisor_approved },
-    { l:'HSE OK', v:'hse_approved', ic:<CheckCircle size={14}/>, bg:'bg-emerald-500', count:c.hse_approved },
-    { l:'Siap Kerja', v:'work_ready', ic:<Clock size={14}/>, bg:'bg-purple-500', count:c.work_ready },
-    { l:'Selesai', v:'completed', ic:<CheckCircle size={14}/>, bg:'bg-green-600', count:c.completed },
-    { l:'Ditolak', v:'rejected', ic:<XCircle size={14}/>, bg:'bg-red-500', count:c.supervisor_rejected+c.hse_rejected },
-  ];
+  // The pemohon may change or delete a request only while it is a draft.
+  const isOwnDraft = (p: Permit) => p.status === 'draft' && p.user_id === user?.id;
+  const canCreate = user?.role === 'user' || user?.role === 'supervisor';
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in-up">
@@ -68,11 +58,11 @@ export default function PermitListPage() {
             </div>
             Permit / Izin Kerja
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1 ml-11">Kelola semua izin kerja dalam satu halaman</p>
+          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1 ml-11">Izin kerja umum (GWP) beserta izin khusus dan JSA yang menyertainya</p>
         </div>
-        {user?.role === 'user' && (
+        {canCreate && (
           <Button onClick={() => router.push('/permit/create')} size="sm" className="shadow-lg shadow-blue-500/20">
-            <Plus size={16}/> Buat Izin Baru
+            <Plus size={16}/> Ajukan Izin Kerja
           </Button>
         )}
       </div>
@@ -92,10 +82,16 @@ export default function PermitListPage() {
             </select>
             <select value={statusF} onChange={e=>{setStatusF(e.target.value);setPage(1);}} className="hse-input text-sm min-w-[160px]">
               <option value="">Semua Status</option>
-              <option value="draft">Draft</option><option value="submitted">Menunggu Supervisor</option>
-              <option value="supervisor_approved">Menunggu HSSE</option><option value="supervisor_rejected">Ditolak Supervisor</option>
-              <option value="hse_approved">Disetujui HSSE</option><option value="hse_rejected">Ditolak HSSE</option>
-              <option value="work_ready">Siap Dikerjakan</option><option value="completed">Selesai</option>
+              <option value="draft">Draft</option>
+              <option value="submitted">Menunggu Pemeriksaan HSSE</option>
+              <option value="need_forms">Pemohon Melengkapi Form</option>
+              <option value="forms_submitted">Menunggu Verifikasi HSSE</option>
+              <option value="hse_approved">Menunggu Pemilik Lokasi</option>
+              <option value="active">Izin Berlaku</option>
+              <option value="finish_reported">Menunggu Pengesahan HSSE</option>
+              <option value="hse_closed">Menunggu Pengesahan Pemilik Lokasi</option>
+              <option value="completed">Selesai</option>
+              <option value="rejected">Ditolak</option>
             </select>
             <div className="hidden sm:flex items-center gap-1 border border-gray-200 dark:border-gray-700 rounded-lg p-0.5">
               <button onClick={()=>setViewMode('table')} className={`p-1.5 rounded ${viewMode==='table'?'bg-blue-500 text-white':'text-gray-400 hover:text-gray-600'}`}><List size={14}/></button>
@@ -133,7 +129,7 @@ export default function PermitListPage() {
                       <FileText size={28} className="text-gray-300"/>
                     </div>
                     <p className="font-medium text-xs mb-1">Tidak ada permit ditemukan</p>
-                    <p className="text-xs text-gray-400">Buat permit baru untuk memulai</p>
+                    <p className="text-xs text-gray-400">Belum ada izin kerja yang sesuai</p>
                   </td></tr>
                 ) : permits.map((p,i) => {
                   const j = JENIS[p.jenis]||{l:p.jenis,full:p.jenis,i:'📋',c:'text-gray-600',bg:'bg-gray-500'};
@@ -146,20 +142,26 @@ export default function PermitListPage() {
                       </td>
                       <td className="px-2.5 py-1.5 hidden sm:table-cell">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-700 ${j.c}`}>{j.i} {j.l}</span>
+                        {p.children?.map(ch => (
+                          <span key={ch.id} className={`ml-1 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-700 ${JENIS[ch.jenis]?.c || ''}`}>+{JENIS[ch.jenis]?.l || ch.jenis}</span>
+                        ))}
                       </td>
                       <td className="px-2.5 py-1.5"><p className="text-xs font-medium text-gray-800 dark:text-white truncate max-w-[140px] sm:max-w-[220px]">{p.judul}</p></td>
                       <td className="px-2.5 py-1.5 hidden md:table-cell"><p className="text-xs text-gray-500 truncate max-w-[140px]">{p.lokasi}</p></td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap"><StatusBadge status={p.status}/></td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap">
+                        <StatusBadge status={p.status}/>
+                        {p.needs_action && <NeedsAction/>}
+                      </td>
                       <td className="px-2.5 py-1.5 text-xs text-gray-500 hidden lg:table-cell">
                         {new Date(p.tanggal).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})}
                       </td>
                       <td className="px-2.5 py-1.5 whitespace-nowrap" onClick={e=>e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1 shrink-0">
                           <button onClick={()=>router.push(`/permit/${p.id}`)} className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md transition-colors shrink-0" title="Detail"><Eye size={14} className="shrink-0" /></button>
-                          {(user?.role === 'admin' || (user?.role === 'user' && (p.status==='draft'||p.status==='supervisor_rejected'||p.status==='hse_rejected'))) && (
+                          {isOwnDraft(p) && (
                             <button onClick={()=>router.push(`/permit/${p.id}/edit`)} className="p-1.5 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-md transition-colors shrink-0" title="Edit"><Edit size={14} className="shrink-0" /></button>
                           )}
-                          {(user?.role === 'admin' || (user?.role !== 'admin' && (p.status==='draft'||p.status==='completed')))&&(
+                          {(user?.role === 'admin' || isOwnDraft(p)) && (
                             <button onClick={()=>setDeleteId(p.id)} className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors shrink-0" title="Hapus"><Trash2 size={14} className="shrink-0" /></button>
                           )}
                         </div>
@@ -213,7 +215,10 @@ export default function PermitListPage() {
                       <p className="text-[10px] text-gray-400">{j.full}</p>
                     </div>
                   </div>
-                  <StatusBadge status={p.status}/>
+                  <div className="flex flex-col items-end gap-1">
+                    <StatusBadge status={p.status}/>
+                    {p.needs_action && <NeedsAction/>}
+                  </div>
                 </div>
                 <h3 className="text-sm font-semibold text-gray-800 dark:text-white mb-1 truncate">{p.judul}</h3>
                 <p className="text-xs text-gray-500 mb-3 truncate">{p.lokasi}</p>
@@ -221,10 +226,10 @@ export default function PermitListPage() {
                   <p className="text-[10px] text-gray-400 shrink-0">{new Date(p.tanggal).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})}</p>
                   <div className="flex items-center gap-1 shrink-0" onClick={e=>e.stopPropagation()}>
                     <button onClick={()=>router.push(`/permit/${p.id}`)} className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded shrink-0"><Eye size={12} className="shrink-0"/></button>
-                    {(user?.role === 'admin' || (user?.role === 'user' && (p.status==='draft'||p.status==='supervisor_rejected'||p.status==='hse_rejected'))) && (
+                    {isOwnDraft(p) && (
                       <button onClick={()=>router.push(`/permit/${p.id}/edit`)} className="p-1 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded shrink-0"><Edit size={12} className="shrink-0"/></button>
                     )}
-                    {(user?.role === 'admin' || (user?.role !== 'admin' && (p.status==='draft'||p.status==='completed')))&&(
+                    {(user?.role === 'admin' || isOwnDraft(p)) && (
                       <button onClick={()=>setDeleteId(p.id)} className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded shrink-0"><Trash2 size={12} className="shrink-0"/></button>
                     )}
                   </div>
@@ -239,5 +244,13 @@ export default function PermitListPage() {
         title="Hapus Permit" description="Apakah Anda yakin ingin menghapus permit ini? Data yang dihapus tidak dapat dikembalikan."
         confirmText="Ya, Hapus" variant="danger" isLoading={delMut.isPending} />
     </div>
+  );
+}
+
+function NeedsAction() {
+  return (
+    <span className="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">
+      <BellRing size={10}/> Perlu tindakan Anda
+    </span>
   );
 }

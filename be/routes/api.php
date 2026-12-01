@@ -21,6 +21,7 @@ use App\Http\Controllers\SafetyBehaviorController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\HseKpiController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\PortalController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\ManHoursController;
@@ -30,11 +31,11 @@ use Illuminate\Support\Facades\Route;
 // Public Routes
 Route::get('/landing-stats', [LandingPageController::class, 'getStats']);
 Route::get('/public-dashboard', [DashboardController::class, 'adminDashboard']);
-Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
-Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
-Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+// Login from the InTes portal (karyawan). Contractors use /login with the account admin HSE made.
+Route::post('/sso/login', [AuthController::class, 'ssoLogin']);
+// No self-service password reset: a forgotten password is reset by admin HSE
+// (PUT /users/{id}); employees can always get in through the InTes portal.
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -45,7 +46,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/change-password', [AuthController::class, 'changePassword']);
     Route::post('/change-email', [AuthController::class, 'changeEmail']);
     Route::post('/user/update-profile-photo', [AuthController::class, 'updateProfilePhoto']);
-    Route::post('/toggle-otp-forgot', [AuthController::class, 'toggleOtpForgot']);
 
     // Dashboard
     Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
@@ -72,10 +72,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/master-data/{type}/{id}', [MasterDataController::class, 'destroy']);
     });
     
-    // Legacy settings & locations
+    // Settings
     Route::get('/settings', [SettingController::class, 'index']);
     Route::middleware('role:admin')->group(function () {
         Route::post('/settings', [SettingController::class, 'store']);
+    });
+
+    // Locations and their owners (pemilik lokasi, taken from InTes employees)
+    Route::get('/locations', [LocationController::class, 'index']);
+    Route::middleware('role:admin')->group(function () {
+        Route::post('/locations', [LocationController::class, 'store']);
+        Route::put('/locations/{id}', [LocationController::class, 'update']);
+        Route::delete('/locations/{id}', [LocationController::class, 'destroy']);
+        Route::put('/locations/{id}/owners', [LocationController::class, 'syncOwners']);
+        Route::get('/portal/employees', [PortalController::class, 'employees']);
     });
 
     // User Management (admin only)
@@ -168,18 +178,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('permit/status-counts', [PermitController::class, 'statusCounts']);
     Route::get('permit/next-sequence', [PermitController::class, 'nextSequence']);
     Route::apiResource('permit', PermitController::class);
+    // Who may run each step is decided per permit (pemohon, HSE, pemilik lokasi)
+    // in Permit::abilitiesFor(); the role middleware only guards the HSE steps.
     Route::post('permit/{id}/submit', [PermitController::class, 'submit']);
-    Route::middleware('role:supervisor')->group(function () {
-        Route::post('permit/{id}/supervisor-approve', [PermitController::class, 'supervisorApprove']);
-        Route::post('permit/{id}/supervisor-reject', [PermitController::class, 'supervisorReject']);
-    });
+    Route::post('permit/{id}/submit-forms', [PermitController::class, 'submitForms']);
+    Route::post('permit/{id}/owner-approve', [PermitController::class, 'ownerApprove']);
+    Route::post('permit/{id}/revalidation', [PermitController::class, 'requestRevalidation']);
+    Route::post('permit/{id}/revalidation/approve', [PermitController::class, 'approveRevalidation']);
+    Route::post('permit/{id}/report-finish', [PermitController::class, 'reportFinish']);
+    Route::post('permit/{id}/close', [PermitController::class, 'close']);
     Route::middleware('role:admin')->group(function () {
-        Route::post('permit/{id}/hse-approve', [PermitController::class, 'hseApprove']);
-        Route::post('permit/{id}/hse-reject', [PermitController::class, 'hseReject']);
-    });
-    Route::post('permit/{id}/complete', [PermitController::class, 'complete']);
-    Route::middleware('role:admin')->group(function () {
-        Route::post('permit/{id}/confirm-complete', [PermitController::class, 'confirmComplete']);
+        Route::post('permit/{id}/hse-review', [PermitController::class, 'hseReview']);
+        Route::post('permit/{id}/hse-verify', [PermitController::class, 'hseVerify']);
     });
 
     // ========================================

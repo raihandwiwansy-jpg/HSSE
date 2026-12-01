@@ -7,7 +7,11 @@ export interface User {
   username?: string;
   name: string;
   email: string;
-  role: 'admin' | 'user' | 'supervisor';
+  role: 'admin' | 'user' | 'supervisor' | 'kasubag' | 'audit';
+  tipe_akun?: 'karyawan' | 'kontraktor';
+  employee_id?: string | null;
+  jabatan?: string | null;
+  perusahaan?: string | null;
   tempat_lahir?: string;
   tanggal_lahir?: string;
   no_hp?: string;
@@ -15,7 +19,6 @@ export interface User {
   foto?: string;
   avatar?: string;
   photo_url?: string;
-  require_otp_forgot_password?: boolean;
 }
 
 export function useAuth() {

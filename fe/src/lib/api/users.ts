@@ -10,8 +10,30 @@ export interface UserData {
   tanggal_lahir?: string;
   no_hp?: string;
   departemen?: string;
+  jabatan?: string | null;
+  /** karyawan logs in from the InTes portal; kontraktor with the account admin HSE made. */
+  tipe_akun?: 'karyawan' | 'kontraktor';
+  perusahaan?: string | null;
+  is_active?: boolean;
+  employee_id?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface UserPayload {
+  username: string;
+  name: string;
+  email: string;
+  password?: string;
+  role: string;
+  tempat_lahir?: string;
+  tanggal_lahir?: string;
+  no_hp?: string;
+  departemen?: string;
+  jabatan?: string;
+  tipe_akun?: 'karyawan' | 'kontraktor';
+  perusahaan?: string;
+  is_active?: boolean;
 }
 
 interface PaginatedResponse {
@@ -25,7 +47,7 @@ interface PaginatedResponse {
   };
 }
 
-export const getUsers = async (params: { search?: string; role?: string; page?: number; per_page?: number }) => {
+export const getUsers = async (params: { search?: string; role?: string; tipe_akun?: string; page?: number; per_page?: number }) => {
   const response = await axios.get<PaginatedResponse>('/users', { params });
   return response.data;
 };
@@ -35,32 +57,12 @@ export const getUser = async (id: number) => {
   return response.data;
 };
 
-export const createUser = async (data: {
-  username: string;
-  name: string;
-  email: string;
-  password: string;
-  role: string;
-  tempat_lahir?: string;
-  tanggal_lahir?: string;
-  no_hp?: string;
-  departemen?: string;
-}) => {
+export const createUser = async (data: UserPayload) => {
   const response = await axios.post('/users', data);
   return response.data;
 };
 
-export const updateUser = async (id: number, data: {
-  username: string;
-  name: string;
-  email: string;
-  password?: string;
-  role: string;
-  tempat_lahir?: string;
-  tanggal_lahir?: string;
-  no_hp?: string;
-  departemen?: string;
-}) => {
+export const updateUser = async (id: number, data: UserPayload) => {
   const response = await axios.put(`/users/${id}`, data);
   return response.data;
 };

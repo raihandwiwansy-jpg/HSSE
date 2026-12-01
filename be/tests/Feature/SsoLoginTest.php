@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Location;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class SsoLoginTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.portal.url' => 'https://portal.test', 'services.portal.internal_token' => 'secret']);
+    }
+
+    private function portalUser(): array
+    {
+        return ['success' => true, 'data' => [
+            'id' => 'portal-user-1',
+            'email' => 'andi@inl.co.id',
+            'role' => 'user',
+            'isActive' => true,
+            'employeeId' => 'emp-1',
+            'employee' => [
+                'id' => 'emp-1', 'nrk' => '1001', 'namaLengkap' => 'Andi Saputra', 'jabatan' => 'Operator',
+                'nomorHp' => '0812', 'unit' => ['nama' => 'Produksi'],
+            ],
+        ]];
+    }
+
+    public function test_first_sso_login_creates_an_employee_account()
+    {
+        Http::fake(['portal.test/api/sso/verify' => Http::response($this->portalUser())]);
+
+        $response = $this->postJson('/api/sso/login', ['ssoToken' => 'abc', 'appId' => 'app-1']);
+
+        $response->assertOk()
+            ->assertJsonPath('data.user.name', 'Andi Saputra')
+            ->assertJsonPath('data.user.role', 'user')
+            ->assertJsonPath('data.user.employee_id', 'emp-1');
+        $this->assertNotEmpty($response->json('data.token'));
+        $this->assertDatabaseHas('users', [
+            'email' => 'andi@inl.co.id', 'portal_user_id' => 'portal-user-1',
+            'tipe_akun' => 'karyawan', 'departemen' => 'Produksi', 'jabatan' => 'Operator',
+        ]);
+        Http::assertSent(fn ($request) => $request['token'] === 'abc' && $request['app_id'] === 'app-1');
+    }
+
+    public function test_sso_login_links_an_existing_account_and_keeps_its_role()
+    {
+        $existing = User::factory()->create(['email' => 'andi@inl.co.id', 'role' => 'admin']);
+        $usersBefore = User::count();
+        Http::fake(['portal.test/api/sso/verify' => Http::response($this->portalUser())]);
+
+        $this->postJson('/api/sso/login', ['ssoToken' => 'abc'])->assertOk()->assertJsonPath('data.user.role', 'admin');
+
+        $this->assertSame($usersBefore, User::count());
+        $this->assertSame('emp-1', $existing->fresh()->employee_id);
+    }
+
+    public function test_invalid_token_is_refused()
+    {
+        Http::fake(['portal.test/api/sso/verify' => Http::response(['success' => false, 'error' => 'Token tidak valid'], 400)]);
+
+        $usersBefore = User::count();
+
+        $this->postJson('/api/sso/login', ['ssoToken' => 'bad'])->assertStatus(401);
+        $this->assertSame($usersBefore, User::count());
+    }
+
+    public function test_inactive_account_is_refused()
+    {
+        User::factory()->create(['email' => 'andi@inl.co.id', 'is_active' => false]);
+        Http::fake(['portal.test/api/sso/verify' => Http::response($this->portalUser())]);
+
+        $this->postJson('/api/sso/login', ['ssoToken' => 'abc'])->assertStatus(403);
+    }
+
+    public function test_admin_creates_a_contractor_account_that_can_log_in()
+    {
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+
+        $account = [
+            'username' => 'budi.mj', 'name' => 'Budi', 'email' => 'budi@majujaya.co.id', 'password' => 'rahasia123',
+            'role' => 'admin', 'tipe_akun' => 'kontraktor',
+        ];
+
+        // A contractor account needs the company name.
+        $this->postJson('/api/users', $account)->assertStatus(422);
+
+        // A contractor never gets an approver role, whatever was sent.
+        $this->postJson('/api/users', $account + ['perusahaan' => 'CV Maju Jaya'])
+            ->assertCreated()->assertJsonPath('data.role', 'user');
+
+        $this->postJson('/api/login', ['email' => 'budi@majujaya.co.id', 'password' => 'rahasia123'])
+            ->assertOk()->assertJsonPath('data.user.perusahaan', 'CV Maju Jaya');
+    }
+
+    public function test_public_registration_is_closed()
+    {
+        $this->postJson('/api/register', [
+            'name' => 'X', 'email' => 'x@x.com', 'password' => 'password123', 'password_confirmation' => 'password123',
+        ])->assertStatus(404);
+    }
+
+    public function test_a_forgotten_password_can_only_be_reset_by_admin()
+    {
+        $user = User::factory()->create(['email' => 'budi@majujaya.co.id', 'username' => 'budi.mj']);
+        $oldToken = $user->createToken('auth_token')->plainTextToken;
+
+        // The self-service flow is gone, for anyone.
+        $this->postJson('/api/forgot-password', ['email' => $user->email])->assertStatus(404);
+        $this->postJson('/api/verify-otp', ['email' => $user->email, 'otp' => '123456'])->assertStatus(404);
+        $this->postJson('/api/reset-password', [
+            'email' => $user->email, 'reset_token' => 'x', 'password' => 'barubaru1', 'password_confirmation' => 'barubaru1',
+        ])->assertStatus(404);
+
+        // Only admin HSE can set a new password, and that ends the old sessions.
+        $account = ['username' => 'budi.mj', 'name' => $user->name, 'email' => $user->email, 'role' => 'user', 'password' => 'barubaru1'];
+        Sanctum::actingAs(User::factory()->create(['role' => 'user']));
+        $this->putJson("/api/users/{$user->id}", $account)->assertStatus(403);
+
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $this->putJson("/api/users/{$user->id}", $account)->assertOk();
+
+        $this->assertSame(0, $user->tokens()->count());
+        $this->assertNotEmpty($oldToken);
+        $this->postJson('/api/login', ['email' => $user->email, 'password' => 'barubaru1'])->assertOk();
+    }
+
+    public function test_location_owners_come_from_intes_employees()
+    {
+        Http::fake(['portal.test/api/sso/employees' => Http::response(['success' => true, 'data' => [
+            ['employeeId' => 'emp-1', 'namaLengkap' => 'Andi Saputra', 'jabatan' => 'Supervisor', 'unitNama' => 'Refinery', 'email' => 'andi@inl.co.id', 'nrk' => '1001'],
+            ['employeeId' => 'emp-2', 'namaLengkap' => 'Sari', 'jabatan' => 'Leader', 'unitNama' => 'Utility', 'email' => null, 'nrk' => '1002'],
+        ]])]);
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $location = Location::create(['name' => 'Refinery']);
+
+        $this->getJson('/api/portal/employees?search=sari')->assertOk()->assertJsonCount(1, 'data');
+
+        $this->putJson("/api/locations/{$location->id}/owners", ['employee_ids' => ['emp-1', 'emp-x']])->assertStatus(422);
+        $this->putJson("/api/locations/{$location->id}/owners", ['employee_ids' => ['emp-1', 'emp-2']])
+            ->assertOk()->assertJsonCount(2, 'data.owners');
+        $this->putJson("/api/locations/{$location->id}/owners", ['employee_ids' => ['emp-2']])
+            ->assertOk()->assertJsonCount(1, 'data.owners')->assertJsonPath('data.owners.0.nama', 'Sari');
+    }
+}

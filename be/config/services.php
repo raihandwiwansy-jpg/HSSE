@@ -24,6 +24,14 @@ return [
         'token' => env('POSTMARK_TOKEN'),
     ],
 
+    // InTes portal: SSO login and employee master data.
+    'portal' => [
+        'url' => env('PORTAL_API_URL', 'https://portal.inl.co.id'),
+        'app_id' => env('SSO_APP_ID'),
+        'internal_token' => env('SSO_INTERNAL_TOKEN'),
+        'verify_ssl' => env('PORTAL_VERIFY_SSL', true),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

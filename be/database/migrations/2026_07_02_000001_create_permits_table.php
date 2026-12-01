@@ -20,16 +20,8 @@ return new class extends Migration
             $table->time('pukul_mulai')->nullable();
             $table->time('pukul_selesai')->nullable();
             $table->string('departemen')->nullable();
-            $table->enum('status', [
-                'draft',
-                'submitted',
-                'supervisor_approved',
-                'supervisor_rejected',
-                'hse_approved',
-                'hse_rejected',
-                'work_ready',
-                'completed',
-            ])->default('draft');
+            // String, not enum: the staged workflow (2026_12_01) adds statuses.
+            $table->string('status', 40)->default('draft');
             $table->foreignId('jsa_id')->nullable()->constrained('jsa')->nullOnDelete();
             $table->text('catatan')->nullable();
             $table->text('catatan_reject')->nullable();

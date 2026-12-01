@@ -563,8 +563,9 @@ class ExportController extends Controller
         $permit = Permit::with(['user', 'jsa', 'detail'])->findOrFail($id);
         $user = \Auth::user();
 
-        // Admin bisa akses semua, user hanya bisa akses permit sendiri yang sudah completed
-        if ($user->role !== 'admin' && $permit->user_id !== $user->id) {
+        // Admin bisa akses semua, user hanya permit sendiri (atau di lokasi miliknya) yang sudah completed
+        $root = $permit->parent_id ? Permit::findOrFail($permit->parent_id) : $permit;
+        if (!$root->canBeSeenBy($user)) {
             return $this->error('Unauthorized', 403);
         }
         if ($user->role !== 'admin' && $permit->status !== Permit::STATUS_COMPLETED) {

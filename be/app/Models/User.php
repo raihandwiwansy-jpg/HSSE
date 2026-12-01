@@ -16,14 +16,19 @@ class User extends Authenticatable
         'username',
         'name',
         'email',
+        'portal_user_id',
+        'employee_id',
         'password',
         'role',
+        'tipe_akun',
+        'is_active',
+        'jabatan',
+        'perusahaan',
         'tempat_lahir',
         'tanggal_lahir',
         'no_hp',
         'departemen',
         'avatar',
-        'require_otp_forgot_password',
         'photo_url',
     ];
 
@@ -35,7 +40,7 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'tanggal_lahir' => 'date',
-        'require_otp_forgot_password' => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     // Relations

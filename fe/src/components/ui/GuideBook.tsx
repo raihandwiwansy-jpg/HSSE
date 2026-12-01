@@ -131,56 +131,57 @@ const guideContents: Record<string, PageContent> = {
   },
   '/permit': {
     user: {
-      title: 'Buku Panduan Izin Kerja - Pemohon (User)',
+      title: 'Buku Panduan Izin Kerja - Pemohon',
       pages: [
         <div key="1" className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <ShieldCheck className="text-indigo-600" /> HAL 1: Pengajuan Izin Baru
+            <ShieldCheck className="text-indigo-600" /> HAL 1: Mengajukan Izin Kerja
           </h3>
           <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-            Sebelum memulai pekerjaan berisiko tinggi (panas, galian, ruang terbatas, listrik, dll), Anda wajib mengajukan permit baru.
+            Setiap pekerjaan dimulai dari General Work Permit (GWP). Anda cukup mengisi data pekerjaannya dulu. HSSE yang menentukan izin khusus apa yang perlu dilengkapi.
           </p>
           <div className="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-xl border border-indigo-100 dark:border-indigo-800">
             <h4 className="font-semibold text-indigo-900 dark:text-indigo-300 text-sm mb-2">Langkah Mengajukan:</h4>
             <ol className="list-decimal pl-4 space-y-1.5 text-xs text-indigo-800 dark:text-indigo-400">
-              <li>Klik tombol <b>+ Buat Izin Baru</b> di pojok kanan atas.</li>
-              <li>Pilih jenis permit yang sesuai dengan aktivitas Anda.</li>
-              <li>Isi formulir dengan detail: deskripsi pekerjaan, area, durasi, dan daftar pekerja.</li>
-              <li>Unggah berkas <b>JSA (Job Safety Analysis)</b> yang telah disetujui.</li>
-              <li>Klik <b>Submit</b>. Status permit berubah menjadi <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-400">Menunggu Review</span>.</li>
+              <li>Klik <b>Ajukan Izin Kerja</b> di pojok kanan atas.</li>
+              <li>Isi judul pekerjaan, tanggal, jam, lokasi, deskripsi pekerjaan, dan peralatan.</li>
+              <li>Klik <b>Ajukan ke HSSE</b>. Status menjadi <b>Menunggu Pemeriksaan HSSE</b>.</li>
+              <li>Bila HSSE mengembalikan permintaan, catatannya tampil di halaman permit. Perbaiki lalu ajukan lagi.</li>
             </ol>
           </div>
         </div>,
         <div key="2" className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <Info className="text-blue-600" /> HAL 2: Menunggu Review & Approval
+            <Info className="text-blue-600" /> HAL 2: Melengkapi Form
           </h3>
           <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-            Setelah permit dikirim, alur verifikasi berjalan sebagai berikut:
+            Setelah HSSE memeriksa, status menjadi <b>Pemohon Melengkapi Form</b>. Daftar <b>Dokumen Izin</b> di halaman permit memuat semua yang harus Anda isi.
           </p>
           <ul className="list-disc pl-5 space-y-2 text-xs text-gray-700 dark:text-gray-300">
-            <li><b>Review Supervisor (Pemilik Lokasi):</b> Supervisor Anda akan memeriksa kesiapan aspek keselamatan di lapangan secara nyata, lalu memberikan review digital (Status menjadi <span className="px-1.5 py-0.5 rounded text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-800">Menunggu Approval</span>).</li>
-            <li><b>Approval HSE (Pemberi Izin):</b> Tim HSE akan memeriksa kelengkapan akhir dokumen dan menyetujui permit (Status menjadi <span className="px-1.5 py-0.5 rounded text-[10px] bg-green-100 dark:bg-green-900/40 text-green-800">Aktif / Siap Dikerjakan</span>).</li>
-            <li><b>Cetak Dokumen Fisik:</b> Setelah aktif, buka detail permit Anda, klik tombol <b>Cetak (Print)</b>, lalu pasang permit fisik di lokasi kerja.</li>
+            <li><b>GWP:</b> daftar keselamatan untuk pemohon dan APD yang dipakai.</li>
+            <li><b>JSA:</b> tahapan pekerjaan, bahaya, dan pengendaliannya.</li>
+            <li><b>Izin khusus</b> yang diwajibkan HSSE, misalnya kerja panas (HWP), ruang terbatas (CSE), atau ketinggian (WHP).</li>
+            <li>Setelah semua berstatus <b>Sudah diisi</b>, klik <b>Kirim Form ke HSSE</b>.</li>
+            <li>HSSE memverifikasi, lalu pemilik lokasi menyetujui. Saat status <b>Izin Berlaku</b>, cetak permit dan pasang di lokasi kerja.</li>
           </ul>
         </div>,
         <div key="3" className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <CheckSquare className="text-emerald-600" /> HAL 3: Penutupan Permit (Closing)
+            <CheckSquare className="text-emerald-600" /> HAL 3: Selama dan Sesudah Bekerja
           </h3>
           <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-            Permit yang sudah selesai dikerjakan <b>wajib ditutup secara resmi</b> di dalam sistem. Jangan membiarkan permit menggantung tanpa kejelasan penyelesaian!
+            GWP berlaku satu hari (3 shift). Pekerjaan yang berlanjut ke shift berikutnya perlu validasi ulang.
           </p>
           <div className="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-xl border border-emerald-100 dark:border-emerald-800">
-            <h4 className="font-semibold text-emerald-900 dark:text-emerald-300 text-sm mb-2">Langkah Menutup Permit:</h4>
             <ol className="list-decimal pl-4 space-y-1.5 text-xs text-emerald-800 dark:text-emerald-400">
-              <li>Pastikan area kerja sudah bersih, rapi, dan aman (Housekeeping tuntas).</li>
-              <li>Buka detail permit terkait di aplikasi.</li>
-              <li>Scroll ke paling bawah ke bagian <b>Pengesahan Selesai Pekerjaan</b>.</li>
-              <li>Masukkan tanggal penutupan, nama Anda, dan bubuhkan tanda tangan/paraf digital Anda di bagian <b>A. Pemohon Izin</b>.</li>
-              <li>Klik <b>Submit Penutupan</b> agar Supervisor dan Admin HSE dapat memverifikasi serta mengubah status menjadi <span className="px-1.5 py-0.5 rounded text-[10px] bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-300">Selesai (Closed)</span>.</li>
+              <li><b>Validasi ulang:</b> pilih shift, lalu klik <b>Minta Validasi Ulang</b>. HSSE dan pemilik lokasi mengesahkannya di aplikasi.</li>
+              <li><b>Pekerjaan selesai:</b> pastikan area bersih dan aman, lalu klik <b>Lapor Pekerjaan Selesai</b>.</li>
+              <li>HSSE lalu pemilik lokasi mengesahkan. Status menjadi <b>Selesai</b> dan permit diarsipkan.</li>
             </ol>
           </div>
+          <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+            <b>Anda pemilik lokasi?</b> Izin kerja di lokasi Anda muncul di daftar dengan tanda <b>Perlu tindakan Anda</b> saat menunggu persetujuan atau pengesahan Anda.
+          </p>
         </div>
       ]
     },
@@ -189,32 +190,30 @@ const guideContents: Record<string, PageContent> = {
       pages: [
         <div key="1" className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <ShieldCheck className="text-indigo-600" /> HAL 1: Review Lapangan
+            <ShieldCheck className="text-indigo-600" /> HAL 1: Persetujuan Pemilik Lokasi
           </h3>
           <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-            Sebagai Supervisor (Pemilik Lokasi), Anda memikul tanggung jawab atas keamanan area sebelum izin kerja resmi diaktifkan.
+            Izin kerja disetujui oleh pemilik lokasi yang terdaftar di master lokasi. Role Supervisor menyetujui izin di lokasi yang belum punya pemilik lokasi.
           </p>
           <div className="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-xl border border-amber-100 dark:border-amber-800">
-            <h4 className="font-semibold text-amber-900 dark:text-amber-300 text-sm mb-2">Langkah Verifikasi Awal:</h4>
+            <h4 className="font-semibold text-amber-900 dark:text-amber-300 text-sm mb-2">Langkah Persetujuan:</h4>
             <ol className="list-decimal pl-4 space-y-1.5 text-xs text-amber-800 dark:text-amber-400">
-              <li>Buka permit berstatus <b>Menunggu Review</b>.</li>
-              <li>Lakukan pemeriksaan visual ke lokasi. Pastikan rambu K3, APD, pemadam api (APAR), dan sarana mitigasi lainnya terpasang nyata.</li>
-              <li>Jika semua aman, isi paraf digital Anda di baris <b>B. Pemilik Lokasi</b> dan klik tombol <b>Review</b>.</li>
+              <li>Buka permit berstatus <b>Menunggu Pemilik Lokasi</b>. HSSE sudah memverifikasi formnya.</li>
+              <li>Periksa lokasi: rambu K3, APD, APAR, dan sarana pengaman lain terpasang.</li>
+              <li>Klik <b>Setujui</b>. Nama dan tanggal Anda tercatat di baris <b>B. Pemilik Lokasi</b>.</li>
+              <li>Bila belum layak, tulis alasannya lalu klik <b>Kembalikan ke Pemohon</b> atau <b>Tolak</b>.</li>
             </ol>
           </div>
         </div>,
         <div key="2" className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <CheckSquare className="text-emerald-600" /> HAL 2: Pengesahan Penutupan Area
+            <CheckSquare className="text-emerald-600" /> HAL 2: Validasi Ulang dan Penutupan
           </h3>
-          <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-            Setelah pekerjaan dinyatakan selesai oleh pelaksana (User), Anda wajib mengesahkan penutupan area tersebut.
-          </p>
           <div className="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-xl border border-emerald-100 dark:border-emerald-800">
-            <h4 className="font-semibold text-emerald-900 dark:text-emerald-300 text-sm mb-2">Langkah Penutupan:</h4>
             <ol className="list-decimal pl-4 space-y-1.5 text-xs text-emerald-800 dark:text-emerald-400">
-              <li>Inspeksi kembali lokasi kerja. Pastikan tidak ada sampah proyek, sisa material, atau alat kerja yang tertinggal.</li>
-              <li>Buka detail permit yang bersangkutan, bubuhkan tanda tangan di bagian <b>B. Pemilik Lokasi</b> di form completion, lalu tekan tombol kirim untuk diteruskan ke Admin HSE.</li>
+              <li><b>Validasi ulang shift:</b> bila pemohon memintanya, periksa kondisi area lalu klik <b>Sahkan Validasi Ulang</b>.</li>
+              <li><b>Penutupan:</b> setelah HSSE mengesahkan, periksa area kerja. Pastikan tidak ada sisa material atau alat yang tertinggal.</li>
+              <li>Klik <b>Sahkan Penyelesaian</b>. Permit menjadi <b>Selesai</b>. Bila area belum beres, kembalikan dengan catatan.</li>
             </ol>
           </div>
         </div>
@@ -225,34 +224,45 @@ const guideContents: Record<string, PageContent> = {
       pages: [
         <div key="1" className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <ShieldCheck className="text-indigo-600" /> HAL 1: Otoritas Approval Akhir
+            <ShieldCheck className="text-indigo-600" /> HAL 1: Memeriksa Permintaan
           </h3>
           <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-            Admin HSE memegang kewenangan mutlak untuk menyetujui atau menolak permit kerja berisiko tinggi demi melindungi jiwa pekerja.
+            Pemohon hanya mengajukan GWP. HSSE menentukan izin khusus dan JSA yang wajib dilengkapi.
           </p>
           <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-xl border border-green-100 dark:border-green-800">
-            <h4 className="font-semibold text-green-900 dark:text-green-300 text-sm mb-2">Langkah Approval:</h4>
             <ol className="list-decimal pl-4 space-y-1.5 text-xs text-green-800 dark:text-green-400">
-              <li>Buka permit berstatus <b>Menunggu Approval</b>.</li>
-              <li>Periksa kesesuaian dokumen JSA dan verifikasi apakah Supervisor sudah memberikan tanda tangan review.</li>
-              <li>Jika layak, bubuhkan tanda tangan K3 Anda, isi catatan K3 jika diperlukan, lalu klik <b>Approve</b>. Nomor permit resmi akan diterbitkan.</li>
-              <li>Jika tidak layak, klik <b>Reject</b> dengan memberi catatan alasan penolakan yang detail.</li>
+              <li>Buka permit berstatus <b>Menunggu Pemeriksaan HSSE</b>.</li>
+              <li>Centang izin khusus yang diperlukan (HWP, CSE, WHP, ELP, EWP, LWP, RWP) dan tentukan apakah JSA wajib.</li>
+              <li>Klik <b>Tetapkan Persyaratan</b>. Form izin khusus terbentuk dan pemohon mulai mengisinya.</li>
+              <li>Permintaan yang kurang jelas bisa dikembalikan atau ditolak dengan catatan.</li>
             </ol>
           </div>
         </div>,
         <div key="2" className="space-y-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <CheckSquare className="text-emerald-600" /> HAL 2: Closing Permit Permanen
+            <Info className="text-blue-600" /> HAL 2: Verifikasi Form
           </h3>
-          <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-            Permit yang telah selesai dikerjakan dan ditandatangani oleh Pemohon & Supervisor wajib ditutup secara permanen oleh Admin HSE.
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800">
+            <ol className="list-decimal pl-4 space-y-1.5 text-xs text-blue-800 dark:text-blue-400">
+              <li>Buka permit berstatus <b>Menunggu Verifikasi HSSE</b>.</li>
+              <li>Klik <b>Periksa</b> pada tiap dokumen untuk membaca isian pemohon dan melengkapi bagian HSSE (misalnya gas testing).</li>
+              <li>Centang semua butir verifikasi, lalu klik <b>Setujui</b>. Permit diteruskan ke pemilik lokasi.</li>
+              <li>Bila perlu perbaikan atau izin khusus tambahan, gunakan <b>Kembalikan ke Pemohon</b>.</li>
+            </ol>
+          </div>
+          <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+            Pemilik lokasi diatur di <b>Pengaturan, Master Data, Lokasi</b>. Akun kontraktor dibuat di tab <b>Users</b>.
           </p>
-          <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-100 dark:border-red-800">
-            <h4 className="font-semibold text-red-900 dark:text-red-300 text-sm mb-2">Langkah Closing:</h4>
-            <ol className="list-decimal pl-4 space-y-1.5 text-xs text-red-800 dark:text-red-400">
-              <li>Tinjau kelengkapan berkas penyelesaian kerja.</li>
-              <li>Bubuhkan tanda tangan Anda pada baris <b>C. Pemberi Izin</b> pada modul completion.</li>
-              <li>Klik tombol <b>Close Permit</b>. Permit akan diarsipkan dengan status <b>Selesai (Closed)</b> di database dan lembar laporan Excel dapat diunduh.</li>
+        </div>,
+        <div key="3" className="space-y-4">
+          <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+            <CheckSquare className="text-emerald-600" /> HAL 3: Validasi Ulang dan Penutupan
+          </h3>
+          <div className="bg-emerald-50 dark:bg-emerald-900/20 p-4 rounded-xl border border-emerald-100 dark:border-emerald-800">
+            <ol className="list-decimal pl-4 space-y-1.5 text-xs text-emerald-800 dark:text-emerald-400">
+              <li><b>Validasi ulang shift:</b> sahkan permintaan pemohon setelah memeriksa kondisi area.</li>
+              <li><b>Penutupan:</b> saat pemohon melaporkan pekerjaan selesai, periksa area lalu klik <b>Sahkan Penyelesaian</b>.</li>
+              <li>Pemilik lokasi mengesahkan terakhir, lalu permit diarsipkan dengan status <b>Selesai</b>.</li>
             </ol>
           </div>
         </div>

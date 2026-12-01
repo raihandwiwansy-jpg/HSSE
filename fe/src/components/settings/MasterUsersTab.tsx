@@ -34,8 +34,14 @@ interface FormData {
   tanggal_lahir: string;
   no_hp: string;
   departemen: string;
+  jabatan: string;
+  tipe_akun: 'karyawan' | 'kontraktor';
+  perusahaan: string;
+  is_active: boolean;
 }
 
+// Employees get their account on first login from the InTes portal, so an
+// account made here is normally for a contractor.
 const emptyForm: FormData = {
   username: '',
   name: '',
@@ -46,6 +52,10 @@ const emptyForm: FormData = {
   tanggal_lahir: '',
   no_hp: '',
   departemen: '',
+  jabatan: '',
+  tipe_akun: 'kontraktor',
+  perusahaan: '',
+  is_active: true,
 };
 
 export default function MasterUsersTab() {
@@ -146,6 +156,10 @@ export default function MasterUsersTab() {
       tanggal_lahir: u.tanggal_lahir || '',
       no_hp: u.no_hp || '',
       departemen: u.departemen || '',
+      jabatan: u.jabatan || '',
+      tipe_akun: u.tipe_akun || 'karyawan',
+      perusahaan: u.perusahaan || '',
+      is_active: u.is_active ?? true,
     });
     setFormErrors({});
     setShowModal(true);
@@ -160,6 +174,7 @@ export default function MasterUsersTab() {
     if (!editingId && !form.password) errs.password = 'Password wajib diisi';
     else if (form.password && form.password.length < 6) errs.password = 'Password minimal 6 karakter';
     if (!form.role) errs.role = 'Role wajib dipilih';
+    if (form.tipe_akun === 'kontraktor' && !form.perusahaan.trim()) errs.perusahaan = 'Nama perusahaan wajib diisi';
     setFormErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -175,12 +190,16 @@ export default function MasterUsersTab() {
         tanggal_lahir: form.tanggal_lahir || undefined,
         no_hp: form.no_hp || undefined,
         departemen: form.departemen || undefined,
+        jabatan: form.jabatan || undefined,
+        perusahaan: form.tipe_akun === 'kontraktor' ? form.perusahaan.trim() : undefined,
+        // A contractor only ever applies for permits.
+        role: form.tipe_akun === 'kontraktor' ? 'user' : form.role,
       };
       if (editingId) {
         await updateUser(editingId, payload);
         toast.success('User berhasil diperbarui');
       } else {
-        await createUser(payload as any);
+        await createUser(payload);
         toast.success('User berhasil ditambahkan');
       }
       qc.invalidateQueries({ queryKey: ['master-users'] });
@@ -269,7 +288,7 @@ export default function MasterUsersTab() {
                 <th className="text-left px-2.5 py-2 text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">User</th>
                 <th className="text-left px-2.5 py-2 text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider hidden md:table-cell">Email</th>
                 <th className="text-left px-2.5 py-2 text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider hidden sm:table-cell">Role</th>
-                <th className="text-left px-2.5 py-2 text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider hidden lg:table-cell">Departemen</th>
+                <th className="text-left px-2.5 py-2 text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider hidden lg:table-cell">Departemen / Perusahaan</th>
                 <th className="text-right px-2.5 py-2 text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">Aksi</th>
               </tr>
             </thead>
@@ -304,7 +323,10 @@ export default function MasterUsersTab() {
                             {roleLabels[u.role] || u.role}
                           </span>
                         </div>
-                        <p className="text-[11px] text-gray-400 dark:text-gray-500">@{u.username}</p>
+                        <p className="text-[11px] text-gray-400 dark:text-gray-500 truncate">
+                          {u.tipe_akun === 'kontraktor' ? `Kontraktor · ${u.perusahaan || '-'}` : u.username ? `@${u.username}` : 'Karyawan (InTes)'}
+                          {u.is_active === false && <span className="ml-1.5 text-red-500 font-semibold">Nonaktif</span>}
+                        </p>
                       </div>
                     </div>
                   </td>
@@ -314,7 +336,7 @@ export default function MasterUsersTab() {
                       {roleLabels[u.role] || u.role}
                     </span>
                   </td>
-                  <td className="px-2.5 py-1.5 text-xs text-gray-500 dark:text-gray-400 hidden lg:table-cell">{u.departemen || '-'}</td>
+                  <td className="px-2.5 py-1.5 text-xs text-gray-500 dark:text-gray-400 hidden lg:table-cell">{u.tipe_akun === 'kontraktor' ? (u.perusahaan || '-') : (u.departemen || '-')}</td>
                   <td className="px-2.5 py-1.5 text-right">
                     <div className="flex items-center justify-end gap-1">
                       <button
@@ -402,6 +424,47 @@ export default function MasterUsersTab() {
             </div>
 
             <div className="p-5 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
+              {/* Tipe akun */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tipe Akun</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {([['kontraktor', 'Kontraktor'], ['karyawan', 'Karyawan']] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setForm({ ...form, tipe_akun: value })}
+                      className={`px-3 py-2 rounded-xl border text-sm font-semibold transition-colors ${form.tipe_akun === value
+                        ? 'bg-[#1A365D] border-[#1A365D] text-white'
+                        : 'bg-gray-50 dark:bg-[#1A1A2E] border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-400'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5">
+                  {form.tipe_akun === 'kontraktor'
+                    ? 'Kontraktor masuk dengan email dan password di bawah, dan hanya bisa mengajukan izin kerja.'
+                    : 'Karyawan tidak perlu dibuatkan akun: akunnya terbentuk saat pertama kali masuk lewat Portal InTes. Buat di sini hanya bila perlu akun tanpa InTes.'}
+                </p>
+              </div>
+
+              {form.tipe_akun === 'kontraktor' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nama Perusahaan</label>
+                  <div className="relative">
+                    <Building2 size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={form.perusahaan}
+                      onChange={(e) => setForm({ ...form, perusahaan: e.target.value })}
+                      className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-[#1A1A2E] border border-gray-300 dark:border-gray-700 rounded-xl text-gray-850 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-[#1A365D] focus:border-transparent outline-none transition-all text-sm"
+                      placeholder="CV / PT kontraktor"
+                    />
+                  </div>
+                  {formErrors.perusahaan && <p className="text-red-500 text-xs mt-1">{formErrors.perusahaan}</p>}
+                </div>
+              )}
+
               {/* Username & Nama Lengkap */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -449,7 +512,7 @@ export default function MasterUsersTab() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    Password {editingId && <span className="text-gray-400 font-normal">(kosongkan jika tidak diubah)</span>}
+                    Password {editingId && <span className="text-gray-400 font-normal">(isi untuk mereset; kosongkan jika tidak diubah)</span>}
                   </label>
                   <div className="relative">
                     <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
@@ -501,7 +564,8 @@ export default function MasterUsersTab() {
                   <div className="relative">
                     <ShieldCheck size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                     <select
-                      value={form.role}
+                      value={form.tipe_akun === 'kontraktor' ? 'user' : form.role}
+                      disabled={form.tipe_akun === 'kontraktor'}
                       onChange={(e) => setForm({ ...form, role: e.target.value })}
                       className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-[#1A1A2E] border border-gray-300 dark:border-gray-700 rounded-xl text-gray-850 dark:text-white focus:ring-2 focus:ring-[#1A365D] focus:border-transparent transition-all text-sm"
                     >
@@ -526,6 +590,30 @@ export default function MasterUsersTab() {
                   </div>
                 </div>
               </div>
+
+              {/* Jabatan: printed next to the name on permit approvals */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Jabatan</label>
+                <input
+                  type="text"
+                  value={form.jabatan}
+                  onChange={(e) => setForm({ ...form, jabatan: e.target.value })}
+                  className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1A1A2E] border border-gray-300 dark:border-gray-700 rounded-xl text-gray-850 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-[#1A365D] focus:border-transparent outline-none transition-all text-sm"
+                  placeholder="Contoh: Foreman, Supervisor"
+                />
+              </div>
+
+              {editingId && (
+                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={(e) => setForm({ ...form, is_active: e.target.checked })}
+                    className="w-4 h-4 rounded text-blue-600"
+                  />
+                  Akun aktif (nonaktifkan bila kontrak selesai; akun tidak bisa login)
+                </label>
+              )}
 
               {/* No HP */}
               <div>

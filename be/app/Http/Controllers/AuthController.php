@@ -5,10 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-use App\Mail\OtpMail;
+use App\Services\PortalService;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
@@ -29,169 +27,109 @@ class AuthController extends Controller
             ], 401);
         }
 
+        if (!$user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun dinonaktifkan. Hubungi Admin HSE.',
+            ], 403);
+        }
+
+        return $this->issueToken($user, 'Login berhasil');
+    }
+
+    /**
+     * Login from the InTes portal. The portal redirects here with a one-time
+     * token; we verify it with the portal and open a local session.
+     */
+    public function ssoLogin(Request $request, PortalService $portal)
+    {
+        $request->validate([
+            'ssoToken' => 'required|string',
+            'appId' => 'nullable|string',
+        ]);
+
+        $portalUser = $portal->verifySsoToken($request->ssoToken, $request->appId);
+
+        if (!$portalUser || empty($portalUser['email'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Token SSO tidak valid atau sudah kedaluwarsa. Buka kembali aplikasi dari portal InTes.',
+            ], 401);
+        }
+
+        $employee = $portalUser['employee'] ?? null;
+        $portalUserId = (string) $portalUser['id'];
+        $employeeId = $employee['id'] ?? null;
+
+        // Match the portal account first, then the employee, then an existing
+        // local account with the same email (accounts made before the integration).
+        $user = User::where('portal_user_id', $portalUserId)->first();
+        if (!$user && $employeeId) {
+            $user = User::where('employee_id', $employeeId)->first();
+        }
+        if (!$user) {
+            $user = User::where('email', $portalUser['email'])->first();
+        }
+
+        $profile = [
+            'portal_user_id' => $portalUserId,
+            'employee_id' => $employeeId,
+            'name' => $employee['namaLengkap'] ?? $employee['nama'] ?? $portalUser['email'],
+            'jabatan' => $employee['jabatan'] ?? null,
+            'departemen' => $employee['unit']['nama'] ?? null,
+            'no_hp' => $employee['nomorHp'] ?? null,
+            'tipe_akun' => 'karyawan',
+        ];
+
+        if ($user) {
+            if (!$user->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun dinonaktifkan. Hubungi Admin HSE.',
+                ], 403);
+            }
+            // Keep data the portal does not have (role, username) and refresh the rest.
+            $user->update(array_filter($profile, fn ($value) => $value !== null));
+        } else {
+            $user = User::create($profile + [
+                'email' => $portalUser['email'],
+                'password' => Hash::make(Str::random(40)),
+                'role' => 'user',
+            ]);
+        }
+
+        return $this->issueToken($user, 'Login SSO berhasil');
+    }
+
+    private function issueToken(User $user, string $message)
+    {
         $user->tokens()->delete();
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'success' => true,
-            'message' => 'Login berhasil',
+            'message' => $message,
             'data' => [
-                    'user' => [
-                        'id' => $user->id,
-                        'username' => $user->username,
-                        'name' => $user->name,
-                        'email' => $user->email,
-                        'role' => $user->role,
-                        'tempat_lahir' => $user->tempat_lahir,
-                        'tanggal_lahir' => $user->tanggal_lahir,
-                        'no_hp' => $user->no_hp,
-                        'departemen' => $user->departemen,
-                        'avatar' => $user->avatar ? asset('storage/' . $user->avatar) : null,
-                        'photo_url' => $user->photo_url ? asset('storage/' . $user->photo_url) : null,
-                        'require_otp_forgot_password' => (bool)$user->require_otp_forgot_password,
-                    ],
+                'user' => [
+                    'id' => $user->id,
+                    'username' => $user->username,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => $user->role,
+                    'tipe_akun' => $user->tipe_akun,
+                    'employee_id' => $user->employee_id,
+                    'jabatan' => $user->jabatan,
+                    'perusahaan' => $user->perusahaan,
+                    'tempat_lahir' => $user->tempat_lahir,
+                    'tanggal_lahir' => $user->tanggal_lahir,
+                    'no_hp' => $user->no_hp,
+                    'departemen' => $user->departemen,
+                    'avatar' => $user->avatar ? asset('storage/' . $user->avatar) : null,
+                    'photo_url' => $user->photo_url ? asset('storage/' . $user->photo_url) : null,
+                ],
                 'token' => $token,
             ],
-        ]);
-    }
-
-    public function forgotPassword(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email|exists:users,email',
-        ]);
-
-        $user = User::where('email', $request->email)->first();
-
-        if (!$user->require_otp_forgot_password) {
-            $resetToken = Str::random(60);
-            DB::table('password_resets')->updateOrInsert(
-                ['email' => $request->email],
-                ['token' => $resetToken, 'created_at' => now()]
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Verifikasi email dinonaktifkan. Anda dapat langsung mereset password.',
-                'data' => [
-                    'bypass' => true,
-                    'reset_token' => $resetToken,
-                    'email' => $request->email,
-                ],
-            ]);
-        }
-
-        $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        DB::table('password_resets')->updateOrInsert(
-            ['email' => $request->email],
-            ['token' => Hash::make($otp), 'created_at' => now()]
-        );
-
-        try {
-            Mail::to($request->email)->send(new OtpMail($otp));
-        } catch (\Exception $e) {
-            \Log::error('Gagal mengirim email OTP: ' . $e->getMessage());
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Kode OTP telah dikirim ke email Anda',
-            'data' => [
-                'otp' => $otp, // Remove in production
-                'email' => $request->email,
-            ],
-        ]);
-    }
-
-    public function verifyOtp(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email|exists:users,email',
-            'otp' => 'required|string|size:6',
-        ]);
-
-        $record = DB::table('password_resets')
-            ->where('email', $request->email)
-            ->first();
-
-        if (!$record) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Kode OTP tidak valid',
-            ], 400);
-        }
-
-        if (now()->diffInMinutes($record->created_at) > 10) {
-            DB::table('password_resets')->where('email', $request->email)->delete();
-            return response()->json([
-                'success' => false,
-                'message' => 'Kode OTP sudah kadaluarsa',
-            ], 400);
-        }
-
-        if (!Hash::check($request->otp, $record->token)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Kode OTP salah',
-            ], 400);
-        }
-
-        $resetToken = Str::random(60);
-        DB::table('password_resets')
-            ->where('email', $request->email)
-            ->update(['token' => $resetToken, 'created_at' => now()]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Kode OTP valid',
-            'data' => [
-                'reset_token' => $resetToken,
-                'email' => $request->email,
-            ],
-        ]);
-    }
-
-    public function resetPassword(Request $request)
-    {
-        $request->validate([
-            'email' => 'required|email|exists:users,email',
-            'reset_token' => 'required|string',
-            'password' => 'required|string|min:8|confirmed',
-        ]);
-
-        $record = DB::table('password_resets')
-            ->where('email', $request->email)
-            ->first();
-
-        if (!$record || $record->token !== $request->reset_token) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Token reset tidak valid',
-            ], 400);
-        }
-
-        if (now()->diffInMinutes($record->created_at) > 10) {
-            DB::table('password_resets')->where('email', $request->email)->delete();
-            return response()->json([
-                'success' => false,
-                'message' => 'Token reset sudah kadaluarsa',
-            ], 400);
-        }
-
-        $user = User::where('email', $request->email)->first();
-        $user->update([
-            'password' => Hash::make($request->password),
-        ]);
-
-        $user->tokens()->delete();
-
-        DB::table('password_resets')->where('email', $request->email)->delete();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Password berhasil direset. Silakan login dengan password baru.',
         ]);
     }
 
@@ -213,37 +151,6 @@ class AuthController extends Controller
             'success' => true,
             'data' => $user,
         ]);
-    }
-
-    public function register(Request $request)
-    {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'no_hp' => 'nullable|string|max:20',
-            'departemen' => 'nullable|string|max:100',
-        ]);
-
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'user',
-            'no_hp' => $validated['no_hp'] ?? null,
-            'departemen' => $validated['departemen'] ?? null,
-        ]);
-
-        $token = $user->createToken('auth_token')->plainTextToken;
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Register berhasil',
-            'data' => [
-                'user' => $user,
-                'token' => $token,
-            ],
-        ], 201);
     }
 
     public function profile(Request $request)
@@ -376,27 +283,6 @@ class AuthController extends Controller
             'success' => true,
             'data' => [
                 'photo_url' => $fullUrl,
-            ],
-        ]);
-    }
-
-    public function toggleOtpForgot(Request $request)
-    {
-        $user = $request->user();
-
-        $validated = $request->validate([
-            'require_otp_forgot_password' => 'required|boolean',
-        ]);
-
-        $user->update([
-            'require_otp_forgot_password' => $validated['require_otp_forgot_password'],
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Preferensi verifikasi keamanan berhasil diperbarui',
-            'data' => [
-                'require_otp_forgot_password' => (bool)$user->require_otp_forgot_password,
             ],
         ]);
     }

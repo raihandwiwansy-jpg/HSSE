@@ -83,8 +83,8 @@ class MasterDataController extends Controller
         if (!$model) return response()->json(['success' => false, 'message' => 'Tipe master data tidak ditemukan'], 404);
 
         $query = $model::query();
-        if (in_array($type, ['lokasi', 'apd'])) {
-            // Use existing field name
+        if ($type === 'lokasi') {
+            $query->with('owners');
         } elseif ($type === 'personil') {
             $query->with(['departemen', 'perusahaan']);
         }
