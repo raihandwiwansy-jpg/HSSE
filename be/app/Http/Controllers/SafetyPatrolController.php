@@ -47,6 +47,11 @@ class SafetyPatrolController extends Controller
 
     public function store(Request $request)
     {
+        // Every employee may report, whatever their role. Contractors may not.
+        if ($request->user()->tipe_akun === 'kontraktor') {
+            return $this->error('Akun kontraktor tidak dapat mengisi safety patrol', 403);
+        }
+
         $validated = $request->validate([
             'tanggal' => 'required|date',
             'waktu' => 'nullable',
@@ -116,6 +121,11 @@ class SafetyPatrolController extends Controller
 
         if (!$patrol) {
             return $this->error('Safety patrol tidak ditemukan', 404);
+        }
+
+        // Only the reporter (or admin) may change a report.
+        if ($request->user()->role !== 'admin' && $patrol->user_id !== $request->user()->id) {
+            return $this->error('Unauthorized', 403);
         }
 
         if ($request->user()->role !== 'admin' && !$patrol->isMenunggu()) {

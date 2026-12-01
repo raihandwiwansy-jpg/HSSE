@@ -147,7 +147,8 @@ export default function MasterUsersTab() {
   const openEdit = (u: UserData) => {
     setEditingId(u.id);
     setForm({
-      username: u.username,
+      // Accounts from InTes have no username.
+      username: u.username || '',
       name: u.name,
       email: u.email,
       password: '',
@@ -167,7 +168,6 @@ export default function MasterUsersTab() {
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!form.username.trim()) errs.username = 'Username wajib diisi';
     if (!form.name.trim()) errs.name = 'Nama lengkap wajib diisi';
     if (!form.email.trim()) errs.email = 'Email wajib diisi';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Format email tidak valid';
@@ -185,6 +185,7 @@ export default function MasterUsersTab() {
     try {
       const payload = {
         ...form,
+        username: form.username.trim() || undefined,
         password: form.password || undefined,
         tempat_lahir: form.tempat_lahir || undefined,
         tanggal_lahir: form.tanggal_lahir || undefined,
@@ -468,7 +469,7 @@ export default function MasterUsersTab() {
               {/* Username & Nama Lengkap */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Username</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Username <span className="text-gray-400 font-normal">(opsional)</span></label>
                   <div className="relative">
                     <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                     <input
@@ -665,7 +666,9 @@ export default function MasterUsersTab() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-base font-bold text-gray-800 dark:text-white truncate">{showDetail.name}</p>
-                  <p className="text-sm text-gray-400 dark:text-gray-500">@{showDetail.username}</p>
+                  <p className="text-sm text-gray-400 dark:text-gray-500">
+                    {showDetail.username ? `@${showDetail.username}` : showDetail.tipe_akun === 'kontraktor' ? `Kontraktor · ${showDetail.perusahaan || '-'}` : 'Karyawan (InTes)'}
+                  </p>
                 </div>
               </div>
               <div className="space-y-3.5">

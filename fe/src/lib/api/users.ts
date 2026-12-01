@@ -2,7 +2,7 @@ import axios from '../axios';
 
 export interface UserData {
   id: number;
-  username: string;
+  username: string | null;
   name: string;
   email: string;
   role: string;
@@ -21,7 +21,7 @@ export interface UserData {
 }
 
 export interface UserPayload {
-  username: string;
+  username?: string;
   name: string;
   email: string;
   password?: string;

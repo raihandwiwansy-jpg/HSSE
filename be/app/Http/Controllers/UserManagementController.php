@@ -43,7 +43,7 @@ class UserManagementController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'username' => 'required|string|max:50|unique:users,username',
+            'username' => 'nullable|string|max:50|unique:users,username',
             'email' => 'required|string|email|max:255|unique:users,email',
             'password' => 'required|string|min:6',
             'name' => 'required|string|max:255',
@@ -103,7 +103,7 @@ class UserManagementController extends Controller
         $user = User::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'username' => 'required|string|max:50|unique:users,username,' . $id,
+            'username' => 'nullable|string|max:50|unique:users,username,' . $id,
             'email' => 'required|string|email|max:255|unique:users,email,' . $id,
             'password' => 'nullable|string|min:6',
             'name' => 'required|string|max:255',
@@ -188,7 +188,7 @@ class UserManagementController extends Controller
                 ['value' => 'supervisor', 'label' => 'Supervisor'],
                 ['value' => 'admin', 'label' => 'Admin'],
                 ['value' => 'audit', 'label' => 'Audit'],
-                ['value' => 'kasubag', 'label' => 'Kasubag (Pak Oka)'],
+                ['value' => 'kasubag', 'label' => 'Kasubag'],
             ],
         ]);
     }

@@ -70,7 +70,7 @@ export default function SafetyPatrolDetailPage() {
   const canConfirmKasubag = (user?.role === 'kasubag' || user?.role === 'admin') && p.admin_status === 'pending';
   const canConfirmAudit = user?.role === 'audit' && p.audit_status === 'pending';
   const canConfirm = p.status === 'menunggu' && (canConfirmKasubag || canConfirmAudit);
-  const canDelete = (user?.role === 'admin') || (user?.role === 'user' && p.status === 'menunggu');
+  const canDelete = (user?.role === 'admin') || (p.user_id === user?.id && p.status === 'menunggu');
 
   return (
     <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6 animate-fade-in-up">

@@ -64,6 +64,41 @@ class SsoLoginTest extends TestCase
         $this->assertSame('emp-1', $existing->fresh()->employee_id);
     }
 
+    public function test_admin_can_change_the_role_of_an_account_created_from_intes()
+    {
+        Http::fake(['portal.test/api/sso/verify' => Http::response($this->portalUser())]);
+        $id = $this->postJson('/api/sso/login', ['ssoToken' => 'abc'])->json('data.user.id');
+        // An account that came from InTes has no username.
+        $this->assertNull(User::find($id)->username);
+
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $this->putJson("/api/users/{$id}", [
+            'name' => 'Andi Saputra', 'email' => 'andi@inl.co.id', 'role' => 'admin', 'tipe_akun' => 'karyawan',
+        ])->assertOk()->assertJsonPath('data.role', 'admin');
+
+        $this->assertSame('admin', User::find($id)->role);
+    }
+
+    public function test_every_employee_can_report_safety_patrol_and_behavior_but_contractors_cannot()
+    {
+        $report = ['tanggal' => '2026-12-02', 'lokasi' => 'Refinery', 'observation_data' => '{}'];
+
+        foreach (['user', 'supervisor', 'admin', 'audit', 'kasubag'] as $role) {
+            Sanctum::actingAs(User::factory()->create(['role' => $role, 'tipe_akun' => 'karyawan']));
+            $this->postJson('/api/safety-patrol', $report)->assertCreated();
+            $this->postJson('/api/safety-behavior', $report)->assertCreated();
+        }
+
+        Sanctum::actingAs(User::factory()->create(['role' => 'user', 'tipe_akun' => 'kontraktor', 'perusahaan' => 'CV Maju Jaya']));
+        $this->postJson('/api/safety-patrol', $report)->assertStatus(403);
+        $this->postJson('/api/safety-behavior', $report)->assertStatus(403);
+
+        // Someone else's report cannot be changed.
+        $patrolId = \App\Models\SafetyPatrol::first()->id;
+        Sanctum::actingAs(User::factory()->create(['role' => 'supervisor']));
+        $this->putJson("/api/safety-patrol/{$patrolId}", ['lokasi' => 'Diubah'])->assertStatus(403);
+    }
+
     public function test_invalid_token_is_refused()
     {
         Http::fake(['portal.test/api/sso/verify' => Http::response(['success' => false, 'error' => 'Token tidak valid'], 400)]);

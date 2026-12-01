@@ -57,7 +57,7 @@ export default function SafetyBehaviorListPage() {
         </div>
         <div className="flex items-center gap-2">
 
-          {user?.role === 'user' && (
+          {user && user.tipe_akun !== 'kontraktor' && (
             <Button onClick={() => router.push('/safety-behavior/create')} size="sm" className="shadow-lg shadow-blue-500/20">
               <Plus size={16} /> Buat Laporan Baru
             </Button>
@@ -122,10 +122,10 @@ export default function SafetyBehaviorListPage() {
                     <td className="px-2.5 py-1.5 whitespace-nowrap" onClick={e => e.stopPropagation()}>
                       <div className="flex items-center justify-center gap-1 shrink-0">
                         <button onClick={() => router.push(`/safety-behavior/${p.id}`)} className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md transition-colors shrink-0" title="Detail"><Eye size={14} className="shrink-0" /></button>
-                        {(user?.role === 'admin' || (user?.role === 'user' && p.status === 'menunggu')) && (
+                        {(user?.role === 'admin' || (p.user_id === user?.id && p.status === 'menunggu')) && (
                           <button onClick={() => router.push(`/safety-behavior/${p.id}/edit`)} className="p-1.5 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-md transition-colors shrink-0" title="Edit"><Edit size={14} className="shrink-0" /></button>
                         )}
-                        {(user?.role === 'admin' || (user?.role === 'user' && p.status === 'menunggu')) && (
+                        {(user?.role === 'admin' || (p.user_id === user?.id && p.status === 'menunggu')) && (
                           <button onClick={() => setDeleteId(p.id)} className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors shrink-0" title="Hapus"><Trash2 size={14} className="shrink-0" /></button>
                         )}
                       </div>

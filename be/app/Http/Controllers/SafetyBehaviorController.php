@@ -46,6 +46,11 @@ class SafetyBehaviorController extends Controller
 
     public function store(Request $request)
     {
+        // Every employee may report, whatever their role. Contractors may not.
+        if ($request->user()->tipe_akun === 'kontraktor') {
+            return $this->error('Akun kontraktor tidak dapat mengisi safety behavior', 403);
+        }
+
         $validated = $request->validate([
             'tanggal' => 'required|date',
             'waktu' => 'nullable',
@@ -115,6 +120,11 @@ class SafetyBehaviorController extends Controller
 
         if (!$behavior) {
             return $this->error('Safety behavior tidak ditemukan', 404);
+        }
+
+        // Only the reporter (or admin) may change a report.
+        if ($request->user()->role !== 'admin' && $behavior->user_id !== $request->user()->id) {
+            return $this->error('Unauthorized', 403);
         }
 
         if ($request->user()->role !== 'admin' && !$behavior->isMenunggu()) {

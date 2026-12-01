@@ -32,6 +32,8 @@ interface SubMenuItem {
   icon: React.ReactNode;
   href: string;
   roles?: string[];
+  /** Hidden from contractor accounts. */
+  employeesOnly?: boolean;
 }
 
 const SidebarContext = createContext({
@@ -48,8 +50,9 @@ const mainMenus = [
   { label: 'Permit / Izin Kerja', icon: <FileText size={20} />, href: '/permit', roles: ['admin', 'user', 'supervisor', 'kasubag'] },
   { label: 'Insiden', icon: <ShieldAlert size={20} />, href: '/insiden', roles: ['admin', 'kasubag'] },
   { label: 'Man Hours', icon: <Clock size={20} />, href: '/man-hours', roles: ['admin', 'kasubag'] },
-  { label: 'Safety Patrol', icon: <ClipboardCheck size={20} />, href: '/safety-patrol', roles: ['admin', 'user', 'kasubag', 'audit'] },
-  { label: 'Safety Behavior', icon: <Activity size={20} />, href: '/safety-behavior', roles: ['admin', 'user', 'kasubag', 'audit'] },
+  // Every employee reports safety patrol and behavior; contractor accounts do not.
+  { label: 'Safety Patrol', icon: <ClipboardCheck size={20} />, href: '/safety-patrol', employeesOnly: true },
+  { label: 'Safety Behavior', icon: <Activity size={20} />, href: '/safety-behavior', employeesOnly: true },
   { label: 'HSSE KPI Performance', icon: <BarChart3 size={20} />, href: '/hse-kpi-performance', roles: ['admin'] },
 ];
 
@@ -86,6 +89,7 @@ export default function Sidebar({ children }: { children?: React.ReactNode }) {
   const isSettingsActive = () => pathname.startsWith('/settings');
 
   const filteredMain = mainMenus.filter((m) => {
+    if (m.employeesOnly && user?.tipe_akun === 'kontraktor') return false;
     if (!m.roles) return true;
     return m.roles.includes(user?.role as string);
   });
