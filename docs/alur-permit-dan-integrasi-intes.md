@@ -97,6 +97,30 @@ docker exec hsse-be-app php artisan migrate --force
 2. Atur pemilik lokasi tiap lokasi.
 3. Buat akun kontraktor.
 
+## Data demo
+
+`DemoDataSeeder` membuat satu akun per peran dan satu izin kerja untuk tiap tahap dan tiap kasus (23 paket GWP), ditambah laporan Safety Patrol dan Safety Behavior di tiap status review. Datanya dibuat dengan menjalankan controller asli sebagai pelaku yang benar, jadi sama dengan hasil pemakaian aplikasi.
+
+```bash
+php artisan db:seed --class=DemoDataSeeder        # buat, atau buat ulang
+php artisan db:seed --class=DemoDataPurgeSeeder   # hapus
+```
+
+| Akun | Peran |
+|---|---|
+| `hse@demo.test` | Admin HSSE |
+| `kontraktor@demo.test` | Pemohon, kontraktor |
+| `karyawan@demo.test` | Pemohon, karyawan |
+| `pemilik@demo.test` | Pemilik lokasi Refinery dan Tank Farm |
+| `pemilik2@demo.test` | Pemilik lokasi Tank Farm |
+| `supervisor@demo.test` | Supervisor, menyetujui izin di lokasi tanpa pemilik |
+| `audit@demo.test` | Audit |
+| `kasubag@demo.test` | Kasubag |
+
+- Password bawaan `demo12345`. Di server produksi seeder menolak jalan tanpa `DEMO_PASSWORD`, karena akun demo termasuk akun admin.
+- Data demo dikenali dari email `@demo.test` dan lokasi berawalan `Demo - `. Data lain tidak disentuh, baik saat dibuat ulang maupun dihapus.
+- Di container produksi: `docker exec -e DEMO_PASSWORD=... hsse-be-app php artisan db:seed --class=DemoDataSeeder --force`.
+
 ## Menjalankan test
 
 ```bash
@@ -104,4 +128,8 @@ cd be
 php vendor/bin/phpunit
 ```
 
-Test memakai SQLite in-memory (`phpunit.xml`), jadi tidak menyentuh database kerja. `tests/Feature/PermitWorkflowTest.php` menguji alur dari permintaan sampai arsip, dan `tests/Feature/SsoLoginTest.php` menguji login SSO, akun kontraktor, dan pemilik lokasi.
+Test memakai SQLite in-memory (`phpunit.xml`), jadi tidak menyentuh database kerja.
+
+- `tests/Feature/PermitWorkflowTest.php`: alur izin dari permintaan sampai arsip, pengembalian, penolakan, dan siapa boleh melihat apa.
+- `tests/Feature/SsoLoginTest.php`: login SSO, akun kontraktor, reset password, pemilik lokasi, Safety Patrol dan Safety Behavior.
+- `tests/Feature/DemoDataSeederTest.php`: seeder demo menghasilkan tiap tahap dan kasus, bisa dijalankan ulang, dan bisa dihapus.

@@ -619,8 +619,11 @@ class PermitController extends Controller
             ? LocationOwner::where('employee_id', $user->employee_id)->pluck('location_id')
             : collect();
 
+        // A draft is the pemohon's own until it is sent; the owner sees it from then on.
         return $query->where(function ($q) use ($user, $ownedLocationIds) {
-            $q->where('user_id', $user->id)->orWhereIn('location_id', $ownedLocationIds);
+            $q->where('user_id', $user->id)->orWhere(function ($q) use ($ownedLocationIds) {
+                $q->whereIn('location_id', $ownedLocationIds)->where('status', '!=', Permit::STATUS_DRAFT);
+            });
         });
     }
 

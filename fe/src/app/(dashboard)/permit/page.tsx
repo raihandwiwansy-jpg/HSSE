@@ -138,20 +138,20 @@ export default function PermitListPage() {
                     <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors cursor-pointer" onClick={()=>router.push(`/permit/${p.id}`)}>
                       <td className="px-2.5 py-1.5 text-xs text-gray-400">{sn+i}</td>
                       <td className="px-2.5 py-1.5">
-                        <span className="font-mono text-xs font-semibold text-gray-800 dark:text-white bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded">{p.permit_number}</span>
+                        <span className="font-mono text-xs font-semibold text-gray-800 dark:text-white bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded whitespace-nowrap">{p.permit_number}</span>
+                        {p.needs_action && <div className="mt-1"><NeedsAction/></div>}
                       </td>
                       <td className="px-2.5 py-1.5 hidden sm:table-cell">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-700 ${j.c}`}>{j.i} {j.l}</span>
-                        {p.children?.map(ch => (
-                          <span key={ch.id} className={`ml-1 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-700 ${JENIS[ch.jenis]?.c || ''}`}>+{JENIS[ch.jenis]?.l || ch.jenis}</span>
-                        ))}
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-700 whitespace-nowrap ${j.c}`}>{j.i} {j.l}</span>
+                          {p.children?.map(ch => (
+                            <span key={ch.id} className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-gray-100 dark:bg-gray-700 whitespace-nowrap ${JENIS[ch.jenis]?.c || ''}`}>+{JENIS[ch.jenis]?.l || ch.jenis}</span>
+                          ))}
+                        </div>
                       </td>
                       <td className="px-2.5 py-1.5"><p className="text-xs font-medium text-gray-800 dark:text-white truncate max-w-[140px] sm:max-w-[220px]">{p.judul}</p></td>
                       <td className="px-2.5 py-1.5 hidden md:table-cell"><p className="text-xs text-gray-500 truncate max-w-[140px]">{p.lokasi}</p></td>
-                      <td className="px-2.5 py-1.5 whitespace-nowrap">
-                        <StatusBadge status={p.status}/>
-                        {p.needs_action && <NeedsAction/>}
-                      </td>
+                      <td className="px-2.5 py-1.5 whitespace-nowrap"><StatusBadge status={p.status}/></td>
                       <td className="px-2.5 py-1.5 text-xs text-gray-500 hidden lg:table-cell">
                         {new Date(p.tanggal).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})}
                       </td>
@@ -249,7 +249,7 @@ export default function PermitListPage() {
 
 function NeedsAction() {
   return (
-    <span className="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">
       <BellRing size={10}/> Perlu tindakan Anda
     </span>
   );

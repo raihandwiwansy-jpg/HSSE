@@ -198,7 +198,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('safety-patrol/status-counts', [SafetyPatrolController::class, 'statusCounts']);
     Route::apiResource('safety-patrol', SafetyPatrolController::class);
     Route::post('safety-patrol/{id}/submit', [SafetyPatrolController::class, 'submit']);
-    Route::middleware('role:admin,audit')->group(function () {
+    // Dual approval: audit, and admin HSE or kasubag.
+    Route::middleware('role:admin,audit,kasubag')->group(function () {
         Route::post('safety-patrol/{id}/review', [SafetyPatrolController::class, 'review']);
     });
 
@@ -208,7 +209,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('safety-behavior/status-counts', [SafetyBehaviorController::class, 'statusCounts']);
     Route::apiResource('safety-behavior', SafetyBehaviorController::class);
     Route::post('safety-behavior/{id}/submit', [SafetyBehaviorController::class, 'submit']);
-    Route::middleware('role:admin,audit')->group(function () {
+    Route::middleware('role:admin,audit,kasubag')->group(function () {
         Route::post('safety-behavior/{id}/review', [SafetyBehaviorController::class, 'review']);
     });
 

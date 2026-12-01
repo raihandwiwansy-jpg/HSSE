@@ -225,6 +225,13 @@ class PermitWorkflowTest extends TestCase
         $this->actAs($this->owner)->getJson("/api/permit/{$id}")->assertOk();
         $this->getJson('/api/permit')->assertOk()->assertJsonCount(1, 'data');
         $this->actAs($this->hse)->getJson('/api/permit')->assertOk()->assertJsonPath('data.0.needs_action', true);
+
+        // A draft stays with the pemohon: the location owner sees it only once it is sent.
+        $draftId = $this->actAs($this->pemohon)->postJson('/api/permit', $this->requestPayload(['submit' => false]))->json('data.id');
+        $this->actAs($this->owner)->getJson("/api/permit/{$draftId}")->assertStatus(403);
+        $this->getJson('/api/permit')->assertOk()->assertJsonCount(1, 'data');
+        $this->actAs($this->pemohon)->postJson("/api/permit/{$draftId}/submit")->assertOk();
+        $this->actAs($this->owner)->getJson("/api/permit/{$draftId}")->assertOk();
     }
 
     public function test_location_without_owner_falls_back_to_the_supervisor_role()

@@ -99,6 +99,28 @@ class SsoLoginTest extends TestCase
         $this->putJson("/api/safety-patrol/{$patrolId}", ['lokasi' => 'Diubah'])->assertStatus(403);
     }
 
+    public function test_safety_reports_need_audit_and_admin_or_kasubag_approval()
+    {
+        $report = ['tanggal' => '2026-12-02', 'lokasi' => 'Refinery', 'observation_data' => '{}'];
+        $approve = ['action' => 'approve', 'catatan' => 'Sesuai'];
+
+        // The second approval comes from admin HSE or from kasubag.
+        foreach (['safety-patrol' => 'kasubag', 'safety-behavior' => 'admin'] as $module => $approver) {
+            Sanctum::actingAs(User::factory()->create(['role' => 'user']));
+            $id = $this->postJson("/api/{$module}", $report)->assertCreated()->json('data.id');
+            // The reporter cannot approve their own report.
+            $this->postJson("/api/{$module}/{$id}/review", $approve)->assertStatus(403);
+
+            Sanctum::actingAs(User::factory()->create(['role' => $approver]));
+            $this->postJson("/api/{$module}/{$id}/review", $approve)
+                ->assertOk()->assertJsonPath('data.admin_status', 'approved')->assertJsonPath('data.status', 'menunggu');
+
+            Sanctum::actingAs(User::factory()->create(['role' => 'audit']));
+            $this->postJson("/api/{$module}/{$id}/review", $approve)
+                ->assertOk()->assertJsonPath('data.audit_status', 'approved')->assertJsonPath('data.status', 'selesai');
+        }
+    }
+
     public function test_invalid_token_is_refused()
     {
         Http::fake(['portal.test/api/sso/verify' => Http::response(['success' => false, 'error' => 'Token tidak valid'], 400)]);

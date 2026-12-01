@@ -39,12 +39,12 @@ class Permit extends Model
 
     const STATUS_MAP = [
         self::STATUS_DRAFT => 'Draft',
-        self::STATUS_SUBMITTED => 'Menunggu Pemeriksaan HSE',
-        self::STATUS_NEED_FORMS => 'Pengisian Form oleh Pemohon',
-        self::STATUS_FORMS_SUBMITTED => 'Menunggu Verifikasi HSE',
+        self::STATUS_SUBMITTED => 'Menunggu Pemeriksaan HSSE',
+        self::STATUS_NEED_FORMS => 'Pemohon Melengkapi Form',
+        self::STATUS_FORMS_SUBMITTED => 'Menunggu Verifikasi HSSE',
         self::STATUS_HSE_APPROVED => 'Menunggu Pemilik Lokasi',
         self::STATUS_ACTIVE => 'Izin Berlaku',
-        self::STATUS_FINISH_REPORTED => 'Menunggu Pengesahan HSE',
+        self::STATUS_FINISH_REPORTED => 'Menunggu Pengesahan HSSE',
         self::STATUS_HSE_CLOSED => 'Menunggu Pengesahan Pemilik Lokasi',
         self::STATUS_COMPLETED => 'Selesai',
         self::STATUS_REJECTED => 'Ditolak',
@@ -270,7 +270,9 @@ class Permit extends Model
             return true;
         }
 
-        return $this->user_id === $user->id || $this->isLocationOwner($user);
+        // A draft is the pemohon's own until it is sent.
+        return $this->user_id === $user->id
+            || ($this->status !== self::STATUS_DRAFT && $this->isLocationOwner($user));
     }
 
     /** The revalidation still waiting for a signature, if any. */

@@ -142,7 +142,7 @@ export default function PermitDetailPage() {
   const stageIndex = STAGES.findIndex((s) => s.statuses.includes(p.status));
   const rejected = p.status === 'rejected';
   // HSE has reviewed the request, so the list of required documents is known.
-  const reviewed = !['draft', 'submitted'].includes(p.status) || children.length > 0;
+  const reviewed = !!p.hse_reviewed_at || children.length > 0 || !['draft', 'submitted', 'rejected'].includes(p.status);
 
   // Which way a document opens for this user at this stage.
   const formMode: PermitFormMode = can?.fill_forms ? 'fill' : can?.edit_hse_fields ? 'hse' : 'view';
