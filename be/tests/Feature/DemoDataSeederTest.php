@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Apd;
 use App\Models\Location;
+use App\Models\MasterBahaya;
+use App\Models\MasterDepartemen;
+use App\Models\MasterPersonil;
 use App\Models\Permit;
 use App\Models\SafetyBehavior;
 use App\Models\SafetyPatrol;
@@ -135,6 +139,46 @@ class DemoDataSeederTest extends TestCase
         }
     }
 
+    public function test_it_seeds_apd_and_the_reference_lists()
+    {
+        $maintenance = MasterDepartemen::create(['nama' => 'Maintenance']);
+
+        $this->seed(DemoDataSeeder::class);
+
+        // Every master table the seeder knows about gets rows, all marked as demo.
+        foreach (DemoDataSeeder::MASTER_MODELS as $model => $column) {
+            $this->assertGreaterThanOrEqual(5, $model::count(), $model);
+            $this->assertSame(0, $model::where($column, 'not like', DemoDataSeeder::MASTER_PREFIX . '%')->count(), $model);
+        }
+
+        // APD: in stock, out of stock, expired and marked so, expired but still
+        // marked active, and no longer used.
+        $this->assertSame(['aktif', 'kadaluarsa', 'nonaktif'], Apd::distinct()->orderBy('status')->pluck('status')->all());
+        $this->assertSame(1, Apd::where('stok', '<=', 0)->count());
+
+        Sanctum::actingAs(User::where('email', 'hse@demo.test')->first());
+        $expired = collect($this->getJson('/api/apd-kadaluarsa')->assertOk()->json('data'));
+        $this->assertSame(['aktif', 'kadaluarsa'], $expired->pluck('status')->sort()->values()->all());
+        $this->getJson('/api/apd?per_page=50')->assertOk()->assertJsonCount(Apd::count(), 'data');
+
+        // The reference lists are served to the dropdowns that read them.
+        foreach (['personil', 'peralatan', 'bahaya', 'risiko', 'checklist', 'kategori-patrol', 'apd'] as $type) {
+            $this->assertNotEmpty($this->getJson("/api/master-data/{$type}")->assertOk()->json('data'), $type);
+        }
+
+        // Personil is linked to a department that already exists, and only then.
+        $this->assertSame(2, MasterPersonil::where('departemen_id', $maintenance->id)->count());
+        $this->assertSame(4, MasterPersonil::whereNull('departemen_id')->count());
+
+        // Every hazard type the demo JSA picked is an option of the Bahaya dropdown.
+        $options = MasterBahaya::pluck('nama')->all();
+        $picked = $this->demoRoots()->with('detail')->get()
+            ->flatMap(fn (Permit $p) => $p->detail->detail_data['jsa_tahapan'] ?? [])
+            ->pluck('identifikasi_bahaya')->unique()->values()->all();
+        $this->assertCount(3, $picked);
+        $this->assertSame([], array_values(array_diff($picked, $options)));
+    }
+
     public function test_demo_accounts_work_and_see_what_their_role_should()
     {
         $this->seed(DemoDataSeeder::class);
@@ -169,6 +213,8 @@ class DemoDataSeederTest extends TestCase
     {
         $real = User::factory()->create(['email' => 'nyata@inl.co.id']);
         $realLocation = Location::create(['name' => 'Refinery']);
+        $realHazard = MasterBahaya::create(['nama' => 'Mekanis']);
+        $realApd = Apd::create(['kode' => 'APD-0001', 'nama' => 'Helm Proyek Kuning', 'stok' => 50, 'satuan' => 'Pcs']);
 
         $this->seed(DemoDataSeeder::class);
         $this->seed(DemoDataSeeder::class);
@@ -177,6 +223,9 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame(8, User::where('email', 'like', '%' . DemoDataSeeder::EMAIL_DOMAIN)->count());
         $this->assertSame(3, Location::where('name', 'like', DemoDataSeeder::LOCATION_PREFIX . '%')->count());
         $this->assertSame(5, SafetyPatrol::count());
+        // Running twice does not double the master data.
+        $this->assertSame(7, Apd::where('nama', 'like', DemoDataSeeder::MASTER_PREFIX . '%')->count());
+        $this->assertSame(10, MasterBahaya::where('nama', 'like', DemoDataSeeder::MASTER_PREFIX . '%')->count());
 
         $this->seed(DemoDataPurgeSeeder::class);
 
@@ -187,6 +236,11 @@ class DemoDataSeederTest extends TestCase
         // Real data is left alone.
         $this->assertNotNull($real->fresh());
         $this->assertNotNull($realLocation->fresh());
+        foreach (DemoDataSeeder::MASTER_MODELS as $model => $column) {
+            $this->assertSame(0, $model::where($column, 'like', DemoDataSeeder::MASTER_PREFIX . '%')->count(), $model);
+        }
+        $this->assertNotNull($realHazard->fresh());
+        $this->assertNotNull($realApd->fresh());
         $this->assertCount(0, $realLocation->owners);
     }
 

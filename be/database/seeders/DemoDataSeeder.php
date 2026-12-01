@@ -5,7 +5,15 @@ namespace Database\Seeders;
 use App\Http\Controllers\PermitController;
 use App\Http\Controllers\SafetyBehaviorController;
 use App\Http\Controllers\SafetyPatrolController;
+use App\Models\Apd;
 use App\Models\Location;
+use App\Models\MasterBahaya;
+use App\Models\MasterChecklist;
+use App\Models\MasterDepartemen;
+use App\Models\MasterKategoriPatrol;
+use App\Models\MasterPeralatan;
+use App\Models\MasterPersonil;
+use App\Models\MasterRisiko;
 use App\Models\Permit;
 use App\Models\SafetyBehavior;
 use App\Models\SafetyPatrol;
@@ -19,13 +27,15 @@ use RuntimeException;
 
 /**
  * Demo data: one account per role, and a permit in every stage and case of the
- * flow, plus safety patrol and safety behavior reports in every review state.
+ * flow, plus safety patrol and safety behavior reports in every review state,
+ * an APD inventory and the reference lists behind the form dropdowns.
  *
  *   php artisan db:seed --class=DemoDataSeeder
  *   php artisan db:seed --class=DemoDataPurgeSeeder     (remove it again)
  *
- * Every record is produced by calling the real controllers as the right actor,
- * so the data is exactly what using the application would have produced.
+ * Permits and safety reports are produced by calling the real controllers as
+ * the right actor, so they are exactly what using the application would have
+ * produced.
  * Running it again replaces the previous demo data.
  */
 class DemoDataSeeder extends Seeder
@@ -35,6 +45,20 @@ class DemoDataSeeder extends Seeder
 
     /** Demo locations are recognised by this prefix, so real locations are never touched. */
     const LOCATION_PREFIX = 'Demo - ';
+
+    /** Demo master data carries the same prefix, so it shows as demo in every list and dropdown. */
+    const MASTER_PREFIX = 'Demo - ';
+
+    /** Master tables this seeder fills, with the column that carries the prefix. */
+    const MASTER_MODELS = [
+        Apd::class => 'nama',
+        MasterPersonil::class => 'nama',
+        MasterPeralatan::class => 'nama',
+        MasterBahaya::class => 'nama',
+        MasterRisiko::class => 'nama',
+        MasterChecklist::class => 'item',
+        MasterKategoriPatrol::class => 'nama',
+    ];
 
     private Carbon $clock;
 
@@ -58,6 +82,7 @@ class DemoDataSeeder extends Seeder
         self::purge();
         $this->seedUsers($password);
         $this->seedLocations();
+        $this->seedMasterData();
 
         try {
             $this->seedPermits();
@@ -73,6 +98,10 @@ class DemoDataSeeder extends Seeder
             ])->values()->all());
             $this->command->info('Izin kerja demo');
             $this->command->table(['No. Permit', 'Status', 'Kasus'], $this->summary);
+            $this->command->info('Master data demo (awalan "' . trim(self::MASTER_PREFIX) . '")');
+            $this->command->table(['Tabel', 'Jumlah'], collect(self::MASTER_MODELS)->map(fn (string $column, string $model) => [
+                (new $model())->getTable(), $model::where($column, 'like', self::MASTER_PREFIX . '%')->count(),
+            ])->values()->all());
         }
     }
 
@@ -90,6 +119,10 @@ class DemoDataSeeder extends Seeder
             $user->delete();
         });
         Location::where('name', 'like', self::LOCATION_PREFIX . '%')->get()->each->delete();
+
+        foreach (self::MASTER_MODELS as $model => $column) {
+            $model::where($column, 'like', self::MASTER_PREFIX . '%')->delete();
+        }
     }
 
     /**
@@ -165,6 +198,125 @@ class DemoDataSeeder extends Seeder
                 ]);
             }
             $this->locations[$key] = $location;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Master data: APD inventory and the reference lists behind the dropdowns
+    // ------------------------------------------------------------------
+
+    private function seedMasterData(): void
+    {
+        $prefix = self::MASTER_PREFIX;
+        $today = $this->realNow->copy()->startOfDay();
+
+        // APD: one item for every stock and expiry state the APD tab, the
+        // dashboard and the expiry report tell apart.
+        $apd = [
+            // [kode, nama, stok, satuan, tanggal kadaluarsa, status]
+            ['DEMO-APD-01', 'Helmet', 120, 'Pcs', null, 'aktif'],
+            ['DEMO-APD-02', 'Safety shoes', 45, 'Pasang', null, 'aktif'],
+            ['DEMO-APD-03', 'Safety Harness', 12, 'Unit', $today->copy()->addMonths(8), 'aktif'],
+            // Out of stock.
+            ['DEMO-APD-04', 'Sarung tangan', 0, 'Pasang', null, 'aktif'],
+            // Past its date and marked so.
+            ['DEMO-APD-05', 'Masker respirator', 30, 'Pcs', $today->copy()->subDays(20), 'kadaluarsa'],
+            // Past its date but still marked active: only the expiry report catches it.
+            ['DEMO-APD-06', 'Goggle', 8, 'Pcs', $today->copy()->subDays(3), 'aktif'],
+            ['DEMO-APD-07', 'Ear Muff', 15, 'Pcs', null, 'nonaktif'],
+        ];
+        foreach ($apd as [$kode, $nama, $stok, $satuan, $kadaluarsa, $status]) {
+            Apd::create([
+                'kode' => $kode, 'nama' => $prefix . $nama, 'stok' => $stok, 'satuan' => $satuan,
+                'tanggal_kadaluarsa' => $kadaluarsa ? $kadaluarsa->toDateString() : null, 'status' => $status,
+            ]);
+        }
+
+        $personil = [
+            // [nama, jabatan, telepon, departemen]
+            ['Rahmat Hidayat', 'Fire Watcher', '0812-0000-0101', 'HSE'],
+            ['Dedi Kurniawan', 'Petugas Gas Test', '0812-0000-0102', 'HSE'],
+            ['Eko Prasetyo', 'Teknisi Listrik', '0812-0000-0103', 'Maintenance'],
+            ['Yusuf Siregar', 'Scaffolder', '0812-0000-0104', 'Maintenance'],
+            ['Hendra Saputra', 'Petugas Proteksi Radiasi', '0812-0000-0105', 'Quality Control'],
+            ['Joko Purnomo', 'Rigger', '0812-0000-0106', 'Engineering'],
+        ];
+        // Linked to a department only where that department already exists.
+        $departemen = MasterDepartemen::pluck('id', 'nama');
+        foreach ($personil as [$nama, $jabatan, $telepon, $dept]) {
+            MasterPersonil::create([
+                'nama' => $prefix . $nama, 'jabatan' => $jabatan, 'telepon' => $telepon,
+                'departemen_id' => $departemen[$dept] ?? null,
+            ]);
+        }
+
+        // The RWP form picks its equipment from this list.
+        $peralatan = [
+            // [nama, tipe, spesifikasi]
+            ['Kamera gamma Ir-192', 'Radiografi', 'Sumber isotop Iridium-192'],
+            ['Pesawat X-ray portabel', 'Radiografi', 'Tabung sinar-X dengan panel kendali jarak jauh'],
+            ['Surveymeter', 'Alat ukur radiasi', 'Pengukur laju dosis di batas area'],
+            ['Multi gas detector', 'Alat ukur gas', 'O2, LEL, CO, H2S'],
+            ['Mesin las SMAW', 'Pengelasan', 'Las busur listrik elektroda terbungkus'],
+            ['Gerinda tangan', 'Perkakas listrik', 'Dilengkapi pelindung batu gerinda'],
+            ['Scaffolding', 'Akses ketinggian', 'Dipasang dan diperiksa scaffolder'],
+        ];
+        foreach ($peralatan as [$nama, $tipe, $spesifikasi]) {
+            MasterPeralatan::create(['nama' => $prefix . $nama, 'tipe' => $tipe, 'spesifikasi' => $spesifikasi]);
+        }
+
+        // The JSA "identifikasi bahaya" dropdown. The first three are the ones
+        // the demo JSA uses (see jsaRows).
+        $bahaya = [
+            // [nama, kategori, deskripsi]
+            ['Energi tersimpan', 'Fisik', 'Tekanan, listrik, atau panas yang tersisa di peralatan'],
+            ['Mekanis', 'Fisik', 'Terjepit, tertimpa, terpotong, atau terkena benda terlempar'],
+            ['Housekeeping', 'Lingkungan kerja', 'Material, alat, atau ceceran yang tertinggal di area kerja'],
+            ['Listrik', 'Fisik', 'Sengatan listrik atau busur api'],
+            ['Kebakaran dan ledakan', 'Fisik', 'Percikan api atau panas di dekat bahan mudah terbakar'],
+            ['Jatuh dari ketinggian', 'Fisik', 'Orang atau benda jatuh saat bekerja di ketinggian'],
+            ['Atmosfer berbahaya', 'Kimia', 'Kekurangan oksigen, gas beracun, atau gas mudah terbakar di ruang terbatas'],
+            ['Bahan kimia', 'Kimia', 'Kontak, terhirup, atau tumpahan bahan kimia'],
+            ['Radiasi', 'Fisik', 'Paparan radiasi pengion saat pekerjaan radiografi'],
+            ['Ergonomi', 'Ergonomi', 'Mengangkat beban secara manual dan posisi kerja janggal'],
+        ];
+        foreach ($bahaya as [$nama, $kategori, $deskripsi]) {
+            MasterBahaya::create(['nama' => $prefix . $nama, 'kategori' => $kategori, 'deskripsi' => $deskripsi]);
+        }
+
+        // Levels follow the JSA risk matrix: Rendah, Sedang, Tinggi, Ekstrim.
+        $risiko = [
+            // [nama, tingkat, deskripsi]
+            ['Luka ringan', 'Rendah', 'Lecet atau memar yang cukup ditangani dengan P3K'],
+            ['Gangguan pendengaran', 'Sedang', 'Paparan bising terus-menerus tanpa pelindung telinga'],
+            ['Luka bakar', 'Sedang', 'Terkena percikan las, permukaan panas, atau steam'],
+            ['Tersengat listrik', 'Tinggi', 'Kontak dengan bagian bertegangan yang belum diisolasi'],
+            ['Jatuh dari ketinggian', 'Tinggi', 'Jatuh dari scaffolding, tangga, atau atap'],
+            ['Kebakaran atau ledakan', 'Ekstrim', 'Uap atau gas mudah terbakar tersulut pekerjaan panas'],
+            ['Sesak napas di ruang terbatas', 'Ekstrim', 'Kadar oksigen rendah atau gas beracun di dalam tangki'],
+        ];
+        foreach ($risiko as [$nama, $tingkat, $deskripsi]) {
+            MasterRisiko::create(['nama' => $prefix . $nama, 'tingkat' => $tingkat, 'deskripsi' => $deskripsi]);
+        }
+
+        $checklist = [
+            // [permit type, kategori, item]
+            ['gwp', 'Umum', 'Area kerja dibarikade dan diberi rambu'],
+            ['hwp', 'Persiapan', 'APAR tersedia di lokasi kerja'],
+            ['hwp', 'Persiapan', 'Bahan mudah terbakar sudah dipindahkan dari area'],
+            ['cse', 'Gas test', 'Kadar oksigen dan gas sudah diukur sebelum masuk'],
+            ['cse', 'Penyelamatan', 'Petugas siaga berada di lubang masuk'],
+            ['whp', 'Peralatan', 'Scaffolding sudah diperiksa dan diberi tag'],
+            ['whp', 'APD', 'Full body harness terkait ke anchor'],
+            ['elp', 'Isolasi', 'Breaker dikunci dan diberi tag (LOTO)'],
+        ];
+        foreach ($checklist as [$type, $kategori, $item]) {
+            MasterChecklist::create(['permit_type' => $type, 'kategori' => $kategori, 'item' => $prefix . $item]);
+        }
+
+        // The Safety Patrol form picks its category from this list.
+        foreach (['APD', 'Housekeeping', 'Prosedur kerja', 'Peralatan dan perkakas', 'Kondisi lingkungan'] as $nama) {
+            MasterKategoriPatrol::create(['nama' => $prefix . $nama]);
         }
     }
 
@@ -483,6 +635,7 @@ class DemoDataSeeder extends Seeder
         $this->permit($who, 'close', ['decision' => $decision, 'catatan' => $catatan, 'completion_data' => []], $id);
     }
 
+    /** The hazard types are demo rows of the Bahaya master, so the JSA dropdown shows them selected. */
     private function jsaRows(Permit $permit): array
     {
         $pic = $permit->user->name;
@@ -491,21 +644,21 @@ class DemoDataSeeder extends Seeder
             [
                 'id' => 'demo1', 'proses' => 'Persiapan', 'sifat' => 'non_rutin', 'tahapan' => 'Isolasi peralatan dan pemasangan LOTO',
                 'deskripsi_bahaya' => 'Energi sisa (tekanan, listrik, panas) masih ada saat peralatan dibuka',
-                'identifikasi_bahaya' => 'Energi tersimpan', 'peluang' => 2, 'akibat' => 4,
+                'identifikasi_bahaya' => self::MASTER_PREFIX . 'Energi tersimpan', 'peluang' => 2, 'akibat' => 4,
                 'tindakan_pengendalian' => 'Isolasi, drain, pasang LOTO, uji nol energi sebelum mulai',
                 'pic' => $pic, 'supervisi' => 'Pemilik lokasi', 'keterangan' => '',
             ],
             [
                 'id' => 'demo2', 'proses' => 'Pelaksanaan', 'sifat' => 'non_rutin', 'tahapan' => $permit->judul,
                 'deskripsi_bahaya' => 'Terjepit, tertimpa, atau terkena percikan saat bekerja',
-                'identifikasi_bahaya' => 'Mekanis', 'peluang' => 3, 'akibat' => 3,
+                'identifikasi_bahaya' => self::MASTER_PREFIX . 'Mekanis', 'peluang' => 3, 'akibat' => 3,
                 'tindakan_pengendalian' => 'APD lengkap, barikade area, alat angkat sesuai kapasitas, pengawasan terus-menerus',
                 'pic' => $pic, 'supervisi' => 'HSSE', 'keterangan' => '',
             ],
             [
                 'id' => 'demo3', 'proses' => 'Penyelesaian', 'sifat' => 'rutin', 'tahapan' => 'Housekeeping dan pelepasan LOTO',
                 'deskripsi_bahaya' => 'Sisa material dan alat tertinggal di area',
-                'identifikasi_bahaya' => 'Housekeeping', 'peluang' => 2, 'akibat' => 2,
+                'identifikasi_bahaya' => self::MASTER_PREFIX . 'Housekeeping', 'peluang' => 2, 'akibat' => 2,
                 'tindakan_pengendalian' => 'Periksa area bersama pemilik lokasi sebelum LOTO dilepas',
                 'pic' => $pic, 'supervisi' => 'Pemilik lokasi', 'keterangan' => '',
             ],

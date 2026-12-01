@@ -118,7 +118,8 @@ php artisan db:seed --class=DemoDataPurgeSeeder   # hapus
 | `kasubag@demo.test` | Kasubag |
 
 - Password bawaan `demo12345`. Di server produksi seeder menolak jalan tanpa `DEMO_PASSWORD`, karena akun demo termasuk akun admin.
-- Data demo dikenali dari email `@demo.test` dan lokasi berawalan `Demo - `. Data lain tidak disentuh, baik saat dibuat ulang maupun dihapus.
+- Master data ikut diisi: 7 APD (stok tersedia, stok habis, kadaluarsa, lewat tanggal tetapi masih aktif, non-aktif), 6 Personil, 7 Peralatan, 10 Bahaya, 7 Risiko, 8 Checklist, dan 5 Kategori Patrol. Departemen, Shift, dan Kategori Perilaku tidak diisi karena sudah punya data bawaan dari tombol seed di Master Data.
+- Data demo dikenali dari email `@demo.test`, lokasi berawalan `Demo - `, dan master data yang namanya berawalan `Demo - ` (untuk Checklist, kolom item). Data lain tidak disentuh, baik saat dibuat ulang maupun dihapus.
 - Di container produksi: `docker exec -e DEMO_PASSWORD=... hsse-be-app php artisan db:seed --class=DemoDataSeeder --force`.
 
 ## Menjalankan test
