@@ -9,10 +9,15 @@ return new class extends Migration
 {
     public function up()
     {
-        // Databases migrated before this change still have the enum column.
-        // doctrine/dbal 4 does not work with Laravel 8's ->change(), so alter it directly.
-        if (DB::getDriverName() === 'mysql') {
+        // Databases migrated before this change still restrict status to the old
+        // enum values. doctrine/dbal 4 does not work with Laravel 8's ->change(),
+        // so lift the restriction directly.
+        $driver = DB::getDriverName();
+        if ($driver === 'mysql') {
             DB::statement("ALTER TABLE permits MODIFY status VARCHAR(40) NOT NULL DEFAULT 'draft'");
+        } elseif ($driver === 'pgsql') {
+            // On PostgreSQL an enum is a varchar with a CHECK constraint (production runs on it).
+            DB::statement('ALTER TABLE permits DROP CONSTRAINT IF EXISTS permits_status_check');
         }
 
         Schema::table('permits', function (Blueprint $table) {

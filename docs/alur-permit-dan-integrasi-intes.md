@@ -75,7 +75,7 @@ NEXT_PUBLIC_PORTAL_URL=https://portal.inl.co.id
 
 Di server 223 HSSE berjalan sebagai dua container Docker (`hsse-be-app`, `hsse-fe-app`) dari `docker-compose.yml` di folder proyek. `be/.env` dan `fe/.env.local` dibaca saat container dibuat; `NEXT_PUBLIC_*` dibaca saat image frontend di-build.
 
-Cadangkan database lebih dulu. Migrasi mengubah kolom `permits.status` dari enum ke varchar dan memetakan status lama:
+Cadangkan database lebih dulu (produksi memakai PostgreSQL). Migrasi melepas batasan nilai lama pada kolom `permits.status` dan memetakan status lama:
 
 | Status lama | Status baru |
 |---|---|
