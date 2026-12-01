@@ -22,6 +22,16 @@ const masterEndpoints: Record<string, string> = {
   apd: 'master-data/apd',
 };
 
+// Who may add an option from a dropdown. The server decides
+// (MasterDataController::storeOption); this only hides the "Tambah" row from
+// people it would refuse.
+const OPTION_TYPES_OPEN = ['departemen', 'peralatan', 'bahaya', 'kategori-patrol'];
+const OPTION_TYPES_ADMIN = ['lokasi', 'personil', 'risiko', 'shift'];
+
+export function canAddMasterOption(type: string, role?: string) {
+  return OPTION_TYPES_OPEN.includes(type) || (role === 'admin' && OPTION_TYPES_ADMIN.includes(type));
+}
+
 export const masterDataApi = {
   async getAll(type: string) {
     const ep = masterEndpoints[type] || `master-data/${type}`;
@@ -38,6 +48,16 @@ export const masterDataApi = {
   async create(type: string, data: Record<string, unknown>) {
     const ep = masterEndpoints[type] || `master-data/${type}`;
     const res = await api.post(`/${ep}`, data);
+    return res.data;
+  },
+
+  /**
+   * Add an option by name from a form dropdown. A name that is already in the
+   * list comes back as the existing row.
+   */
+  async createOption(type: string, nama: string): Promise<{ success: boolean; message: string; data: MasterItem }> {
+    const ep = masterEndpoints[type] || `master-data/${type}`;
+    const res = await api.post(`/${ep}/options`, { nama });
     return res.data;
   },
 

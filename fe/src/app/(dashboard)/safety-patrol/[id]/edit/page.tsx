@@ -3,10 +3,9 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSafetyPatrolById, updateSafetyPatrol } from '@/lib/api/safetyPatrol';
-import axios from '@/lib/axios';
 import Button from '@/components/ui/Button';
 import Checkbox from '@/components/ui/Checkbox';
-import Select from '@/components/ui/Select';
+import MasterSelect from '@/components/ui/MasterSelect';
 import { toast } from 'react-toastify';
 import { ArrowLeft, Save, Camera, Trash2 } from 'lucide-react';
 import WifiLoader from '@/components/ui/WifiLoader';
@@ -75,16 +74,6 @@ export default function EditSafetyPatrolPage() {
     queryFn: () => getSafetyPatrolById(Number(params.id)),
   });
   const p = pData?.data?.data;
-
-  const { data: locations, isLoading: isLoadingLoc } = useQuery({
-    queryKey: ['locations'],
-    queryFn: async () => {
-      const res = await axios.get('/locations');
-      return res.data.data;
-    }
-  });
-
-  const locationOptions = locations?.map((l: any) => ({ value: l.name, label: l.name })) || [];
 
   useEffect(() => {
     if (p) {
@@ -232,12 +221,7 @@ export default function EditSafetyPatrolPage() {
             </div>
             <div className="sm:col-span-2 space-y-1">
               <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">Lokasi *</label>
-              <Select 
-                options={locationOptions} 
-                value={lokasi} 
-                onChange={setLokasi} 
-                placeholder={isLoadingLoc ? "Memuat lokasi..." : "Pilih Lokasi"} 
-              />
+              <MasterSelect masterType="lokasi" value={lokasi} onChange={setLokasi} placeholder="Pilih lokasi..." required />
             </div>
             <div className="space-y-1">
               <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">Leader</label>

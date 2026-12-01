@@ -59,7 +59,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/master-data/{type}', [MasterDataController::class, 'index']);
     Route::get('/master-data/{type}/{id}', [MasterDataController::class, 'show']);
     Route::get('/master-fields', [MasterDataController::class, 'indexFields']);
-    
+    // Adding an option straight from a form dropdown. Who may add to which
+    // list is decided in MasterDataController::storeOption.
+    Route::post('/master-data/{type}/options', [MasterDataController::class, 'storeOption'])->middleware('throttle:30,1');
+
     // Master Permit Fields (admin only)
     Route::middleware('role:admin')->group(function () {
         Route::post('/master-fields', [MasterDataController::class, 'storeField']);

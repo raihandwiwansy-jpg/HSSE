@@ -8,7 +8,10 @@ import { ArrowLeft, Save, Send, MapPin, Info } from 'lucide-react';
 import { createPermit, getLocations, submitPermit, updatePermitRequest, PermitRequestPayload } from '@/lib/api/permit';
 import { Permit, PermitLocation } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
+import { masterDataKey } from '@/hooks/useMasterData';
+import { canAddMasterOption, masterDataApi } from '@/lib/api/masterData';
 import Button from '@/components/ui/Button';
+import Combobox from '@/components/ui/Combobox';
 import Input from '@/components/ui/Input';
 
 interface Props {
@@ -56,6 +59,23 @@ export default function PermitRequestForm({ permit }: Props) {
   });
   const locations: PermitLocation[] = locationsData || [];
   const location = locations.find((l) => String(l.id) === form.location_id);
+
+  // Admin HSE can add a location that is missing from the list. Its pemilik
+  // lokasi is set afterwards in Master Data > Lokasi.
+  const createLocation = async (name: string) => {
+    try {
+      const { data } = await masterDataApi.createOption('lokasi', name);
+      const created: PermitLocation = { id: data.id, name: String(data.name), owners: [] };
+      qc.setQueryData<PermitLocation[]>(['locations'], (rows = []) => (
+        rows.some((l) => l.id === created.id) ? rows : [...rows, created]
+      ));
+      qc.invalidateQueries({ queryKey: masterDataKey('lokasi') });
+      return String(created.id);
+    } catch (err) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      throw new Error(message || 'Gagal menambah lokasi');
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: (payload: PermitRequestPayload) =>
@@ -149,18 +169,17 @@ export default function PermitRequestForm({ permit }: Props) {
 
         <div className="space-y-1.5">
           <label htmlFor="location_id" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Lokasi Area Kerja *</label>
-          <select
+          <Combobox
             id="location_id"
+            className="text-base"
+            options={locations.map((l) => ({ value: String(l.id), label: l.name }))}
             value={form.location_id}
-            onChange={(e) => set('location_id', e.target.value)}
-            disabled={loadingLocations}
-            className="w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-800 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition disabled:opacity-50"
-          >
-            <option value="">{loadingLocations ? 'Memuat lokasi...' : 'Pilih lokasi...'}</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>{l.name}</option>
-            ))}
-          </select>
+            onChange={(v) => set('location_id', v)}
+            onCreate={canAddMasterOption('lokasi', user?.role) ? createLocation : undefined}
+            placeholder={loadingLocations ? 'Memuat lokasi...' : 'Pilih lokasi...'}
+            loading={loadingLocations}
+            required
+          />
           {location && (
             <p className="text-xs text-gray-500 dark:text-gray-400 flex items-start gap-1.5">
               <MapPin size={12} className="mt-0.5 shrink-0" />

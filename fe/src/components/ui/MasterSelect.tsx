@@ -1,7 +1,11 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
+import { useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import Combobox from '@/components/ui/Combobox';
+import { useAuth } from '@/hooks/useAuth';
 import { useMasterData } from '@/hooks/useMasterData';
+import { canAddMasterOption, masterDataApi, type MasterItem } from '@/lib/api/masterData';
 
 interface Props {
   masterType: string;
@@ -11,57 +15,60 @@ interface Props {
   className?: string;
   disabled?: boolean;
   required?: boolean;
+  /** 'sm' fits table cells and dense rows. */
+  size?: 'sm' | 'md';
+  /** Set to false where a new option must not be added from the form. */
+  creatable?: boolean;
 }
 
+/** What a master row is called in a dropdown. Checklist rows have an item instead of a name. */
+const labelOf = (row: MasterItem) => String(row.nama || row.name || row.item || '');
+
+/**
+ * A dropdown fed by one master list. It can be searched, and where the user
+ * is allowed to (see canAddMasterOption) a missing option can be added on the
+ * spot. The form stores the option's name, not its id.
+ */
 export default function MasterSelect({
   masterType, value, onChange,
-  placeholder = 'Pilih...', className = '',
-  disabled, required,
+  placeholder = 'Pilih...', className,
+  disabled, required, size, creatable = true,
 }: Props) {
-  const { options, loading } = useMasterData(masterType);
+  const { options, loading, addOption } = useMasterData(masterType);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  const items = useMemo(() => {
+    const labels = Array.from(new Set(options.map(labelOf).filter(Boolean)));
+    return labels.sort((a, b) => a.localeCompare(b, 'id')).map((label) => ({ value: label, label }));
+  }, [options]);
+
+  const create = async (label: string) => {
+    try {
+      const res = await masterDataApi.createOption(masterType, label);
+      addOption(res.data);
+      // The permit request form and the safety pages read locations from their own endpoint.
+      if (masterType === 'lokasi') queryClient.invalidateQueries({ queryKey: ['locations'] });
+      return labelOf(res.data);
+    } catch (err) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      throw new Error(message || 'Gagal menambah pilihan');
+    }
+  };
 
   return (
-    <select
+    <Combobox
+      options={items}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      disabled={disabled || loading}
+      onChange={onChange}
+      onCreate={creatable && canAddMasterOption(masterType, user?.role) ? create : undefined}
+      placeholder={loading ? 'Memuat...' : placeholder}
+      fallbackLabel={value}
+      disabled={disabled}
+      loading={loading}
       required={required}
-      className={`w-full text-xs border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
-    >
-      <option value="">{loading ? 'Memuat...' : placeholder}</option>
-      {options.map((opt) => (
-        <option key={opt.id} value={opt.nama || opt.name || ''}>
-          {opt.nama || opt.name || ''}
-        </option>
-      ))}
-      {value && !options.find((o) => o.nama === value || o.name === value) && (
-        <option value={value} disabled>{value}</option>
-      )}
-    </select>
-  );
-}
-
-export function MasterSelectInline({
-  masterType, value, onChange,
-  placeholder = 'Pilih...', className = '',
-  disabled, required,
-}: Props) {
-  const { options, loading } = useMasterData(masterType);
-
-  return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      disabled={disabled || loading}
-      required={required}
-      className={`text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 outline-none disabled:opacity-50 ${className}`}
-    >
-      <option value="">{loading ? '...' : placeholder}</option>
-      {options.map((opt) => (
-        <option key={opt.id} value={opt.nama || opt.name || ''}>
-          {opt.nama || opt.name || ''}
-        </option>
-      ))}
-    </select>
+      size={size}
+      className={className}
+    />
   );
 }

@@ -24,6 +24,24 @@ Setiap lokasi di Pengaturan > Master Data > Lokasi bisa punya satu atau beberapa
 
 Lokasi yang belum punya pemilik lokasi disetujui oleh pengguna ber-role `supervisor`, supaya izin tidak macet.
 
+## Dropdown master data
+
+Dropdown yang pilihannya berasal dari Master Data bisa dicari. Bila pilihan yang dicari belum ada, pengisi form bisa menambahkannya langsung dari dropdown lewat baris "Tambah ...".
+
+| Daftar | Dipakai di | Yang boleh menambah dari dropdown |
+|---|---|---|
+| Departemen | Form GWP dan izin khusus | Semua pengguna |
+| Peralatan | Form RWP | Semua pengguna |
+| Bahaya | JSA, kolom tipe bahaya | Semua pengguna |
+| Kategori Patrol | Form Safety Patrol | Semua pengguna |
+| Lokasi | Form pengajuan izin, izin khusus, Safety Patrol dan Safety Behavior | Admin HSE saja |
+| Personil, Risiko, Shift | Field tambahan dari Konfigurasi Field | Admin HSE saja |
+
+- Lokasi dibatasi karena lokasi baru belum punya pemilik lokasi. Kalau pemohon bisa membuat lokasi, izinnya tidak lewat pemilik lokasi yang sebenarnya.
+- Nama yang sudah ada tidak digandakan, walaupun huruf besar-kecilnya berbeda: pilihan lama yang dipakai.
+- Mengubah dan menghapus pilihan tetap hanya lewat Pengaturan > Master Data oleh Admin HSE.
+- Endpoint: `POST /api/master-data/{type}/options` dengan isi `{"nama": "..."}`, dibatasi 30 permintaan per menit per pengguna.
+
 ## Tahapan izin kerja
 
 Mengikuti flowchart INLHO/HSE-DP/011. Satu paket izin terdiri dari satu GWP sebagai induk, ditambah JSA dan izin khusus yang diwajibkan HSSE.
@@ -134,3 +152,4 @@ Test memakai SQLite in-memory (`phpunit.xml`), jadi tidak menyentuh database ker
 - `tests/Feature/PermitWorkflowTest.php`: alur izin dari permintaan sampai arsip, pengembalian, penolakan, dan siapa boleh melihat apa.
 - `tests/Feature/SsoLoginTest.php`: login SSO, akun kontraktor, reset password, pemilik lokasi, Safety Patrol dan Safety Behavior.
 - `tests/Feature/DemoDataSeederTest.php`: seeder demo menghasilkan tiap tahap dan kasus, bisa dijalankan ulang, dan bisa dihapus.
+- `tests/Feature/MasterOptionTest.php`: menambah pilihan dari dropdown, siapa boleh menambah ke daftar mana, dan nama yang sudah ada tidak digandakan.

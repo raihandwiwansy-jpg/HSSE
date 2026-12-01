@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { Plus, Trash2, GripVertical, AlertTriangle } from 'lucide-react';
-import { masterDataApi, type MasterItem } from '@/lib/api/masterData';
+import MasterSelect from '@/components/ui/MasterSelect';
 
 interface JsaRow {
   id: string;
@@ -58,14 +57,6 @@ const emptyRow = (): JsaRow => ({
 
 export default function JsaForm({ value, onChange }: JsaFormProps) {
   const rows = value || [];
-  const [bahayaOptions, setBahayaOptions] = useState<MasterItem[]>([]);
-
-  useEffect(() => {
-    masterDataApi.getAll('bahaya').then((res) => {
-      setBahayaOptions(res.data || []);
-    }).catch(() => {});
-  }, []);
-
   const u = (idx: number, k: keyof JsaRow, v: unknown) => {
     const next = rows.map((r, i) => i === idx ? { ...r, [k]: v } : r);
     onChange(next);
@@ -133,13 +124,8 @@ export default function JsaForm({ value, onChange }: JsaFormProps) {
                 </div>
                 <div className="space-y-0.5">
                   <label className="text-[10px] font-medium text-gray-600 dark:text-gray-400">Identifikasi Bahaya</label>
-                  <select value={row.identifikasi_bahaya} onChange={e => u(idx, 'identifikasi_bahaya', e.target.value)}
-                    className="hse-input text-xs px-2 py-1">
-                    <option value="">Pilih tipe bahaya...</option>
-                    {bahayaOptions.map((opt) => (
-                      <option key={opt.id} value={opt.nama || ''}>{opt.nama}</option>
-                    ))}
-                  </select>
+                  <MasterSelect masterType="bahaya" size="sm" value={row.identifikasi_bahaya}
+                    onChange={(v) => u(idx, 'identifikasi_bahaya', v)} placeholder="Pilih tipe bahaya..." />
                 </div>
               </div>
 
@@ -269,16 +255,13 @@ export default function JsaForm({ value, onChange }: JsaFormProps) {
                       </div>
                       <div className="space-y-1">
                         <label className="text-[8px] uppercase tracking-wide font-semibold text-gray-400 dark:text-gray-500 block">Tipe Bahaya</label>
-                        <select
+                        <MasterSelect
+                          masterType="bahaya"
+                          size="sm"
                           value={row.identifikasi_bahaya}
-                          onChange={e => u(idx, 'identifikasi_bahaya', e.target.value)}
-                          className="hse-input text-xs px-2 py-1"
-                        >
-                          <option value="">Pilih...</option>
-                          {bahayaOptions.map((opt) => (
-                            <option key={opt.id} value={opt.nama || ''}>{opt.nama}</option>
-                          ))}
-                        </select>
+                          onChange={(v) => u(idx, 'identifikasi_bahaya', v)}
+                          placeholder="Pilih..."
+                        />
                       </div>
                     </td>
 

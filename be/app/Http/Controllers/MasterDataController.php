@@ -16,6 +16,7 @@ use App\Models\MasterPermitField;
 use App\Models\Location;
 use App\Models\Apd;
 use App\Models\Jabatan;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -146,6 +147,60 @@ class MasterDataController extends Controller
         $record = $model::findOrFail($id);
         $record->delete();
         return response()->json(['success' => true, 'message' => 'Data berhasil dihapus']);
+    }
+
+    // ===================== ADD AN OPTION FROM A DROPDOWN =====================
+
+    /** Reference lists anyone filling a form may add to, straight from the dropdown. */
+    private const OPTION_TYPES_OPEN = ['departemen', 'peralatan', 'bahaya', 'kategori-patrol'];
+
+    /**
+     * Lists only admin HSE may add to from a dropdown. A new location has no
+     * pemilik lokasi yet, so letting a pemohon create one would route the permit
+     * around the real owner.
+     */
+    private const OPTION_TYPES_ADMIN = ['lokasi', 'personil', 'risiko', 'shift'];
+
+    /**
+     * Add one option by name. A name that is already in the list (in any case)
+     * returns the existing row, so two people adding the same thing do not
+     * leave a duplicate.
+     */
+    public function storeOption(Request $request, $type)
+    {
+        $open = in_array($type, self::OPTION_TYPES_OPEN, true);
+        if (!$open && !in_array($type, self::OPTION_TYPES_ADMIN, true)) {
+            return response()->json(['success' => false, 'message' => 'Pilihan ini tidak bisa ditambah dari dropdown'], 422);
+        }
+        if (!$open && $request->user()->role !== 'admin') {
+            return response()->json(['success' => false, 'message' => 'Hanya Admin HSE yang dapat menambah pilihan ini'], 403);
+        }
+
+        $nama = trim(preg_replace('/\s+/u', ' ', (string) $request->input('nama')));
+        $validator = Validator::make(['nama' => $nama], ['nama' => 'required|string|max:255']);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => 'Nama pilihan wajib diisi', 'errors' => $validator->errors()], 422);
+        }
+
+        $model = $this->getModel($type);
+        $column = $type === 'lokasi' ? 'name' : 'nama';
+        $find = fn () => $model::whereRaw("LOWER({$column}) = ?", [mb_strtolower($nama)])->first();
+
+        if ($existing = $find()) {
+            return response()->json(['success' => true, 'message' => 'Pilihan sudah ada', 'data' => $existing]);
+        }
+
+        try {
+            $row = $model::create([$column => $nama]);
+        } catch (QueryException $e) {
+            // Someone else added the same name between the check and the insert.
+            if ($existing = $find()) {
+                return response()->json(['success' => true, 'message' => 'Pilihan sudah ada', 'data' => $existing]);
+            }
+            throw $e;
+        }
+
+        return response()->json(['success' => true, 'message' => 'Pilihan berhasil ditambahkan', 'data' => $row], 201);
     }
 
     // ===================== MASTER PERMIT FIELDS =====================
