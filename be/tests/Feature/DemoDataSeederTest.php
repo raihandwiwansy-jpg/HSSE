@@ -232,6 +232,12 @@ class DemoDataSeederTest extends TestCase
 
         Sanctum::actingAs(User::where('email', 'hse@demo.test')->first());
 
+        // The contractor who applies for the demo permits is in the register, with an induction in force.
+        $contractor = User::where('email', 'kontraktor@demo.test')->first();
+        $this->assertSame(DemoInductionSeeder::CONTRACTOR_NIK, $contractor->nik);
+        $this->getJson('/api/safety-inductions/history/' . $contractor->nik)->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.status', 'berlaku');
+
         // One person was inducted twice: the register says which number was the 1st and the 2nd.
         $history = $this->getJson('/api/safety-inductions/history/9999010101900001')->assertOk()->json('data');
         $this->assertSame([1, 2], array_column($history, 'urutan'));
@@ -280,7 +286,7 @@ class DemoDataSeederTest extends TestCase
         // Eight role accounts, and the contractor whose account request was accepted.
         $this->assertSame(9, User::where('email', 'like', '%' . DemoDataSeeder::EMAIL_DOMAIN)->count());
         $this->assertSame(6, AccountRequest::count());
-        $this->assertSame(7, SafetyInduction::count());
+        $this->assertSame(8, SafetyInduction::count());
         $this->assertCount(7, Storage::disk(AccountRequest::DISK)->allFiles());
 
         // The induction demo can be redone on its own without touching the permits.
@@ -289,7 +295,7 @@ class DemoDataSeederTest extends TestCase
         $this->assertSame($permitIds, $this->demoRoots()->pluck('id')->all());
         $this->assertSame(9, User::where('email', 'like', '%' . DemoDataSeeder::EMAIL_DOMAIN)->count());
         $this->assertSame(6, AccountRequest::count());
-        $this->assertSame(7, SafetyInduction::count());
+        $this->assertSame(8, SafetyInduction::count());
         $this->assertSame(3, Location::where('name', 'like', DemoDataSeeder::LOCATION_PREFIX . '%')->count());
         $this->assertSame(5, SafetyPatrol::count());
         // Running twice does not double the master data.

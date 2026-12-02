@@ -29,6 +29,9 @@ class DemoInductionSeeder extends Seeder
     /** Demo induction records are recognised by the start of their No. Reg. */
     const NO_REG_PREFIX = 'DEMO-';
 
+    /** NIK of the demo contractor account (kontraktor@demo.test), which has an induction in force. */
+    const CONTRACTOR_NIK = '9999010101900009';
+
     public function run()
     {
         $password = DemoDataSeeder::demoPassword();
@@ -82,6 +85,8 @@ class DemoInductionSeeder extends Seeder
             'agus' => ['Agus Wijaya', '9999010101900003', 'PT Sinar Baja Konstruksi', 300, -117],
             'rina' => ['Rina Marlina', '9999010101900004', 'CV Maju Jaya Teknik', 20, 345],
             'doni' => ['Doni Pratama', '9999010101900005', 'CV Karya Mandiri', 10, 172],
+            // The demo contractor account that applies for the demo permits.
+            'kontraktor' => ['Demo Kontraktor (Pemohon)', self::CONTRACTOR_NIK, 'CV Maju Jaya Teknik', 60, 123],
         ];
 
         $inductions = [];

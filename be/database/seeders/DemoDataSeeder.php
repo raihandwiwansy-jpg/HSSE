@@ -174,7 +174,8 @@ class DemoDataSeeder extends Seeder
         $accounts = [
             // key => [name, role, extra attributes]
             'hse' => ['Demo Admin HSSE', 'admin', ['jabatan' => 'HSSE Officer', 'departemen' => 'HSSE', 'employee_id' => 'demo-emp-hse']],
-            'kontraktor' => ['Demo Kontraktor (Pemohon)', 'user', ['tipe_akun' => 'kontraktor', 'perusahaan' => 'CV Maju Jaya Teknik', 'jabatan' => 'Foreman', 'departemen' => 'CV Maju Jaya Teknik']],
+            // The NIK ties the account to its record in the safety induction register (DemoInductionSeeder).
+            'kontraktor' => ['Demo Kontraktor (Pemohon)', 'user', ['tipe_akun' => 'kontraktor', 'perusahaan' => 'CV Maju Jaya Teknik', 'jabatan' => 'Foreman', 'departemen' => 'CV Maju Jaya Teknik', 'nik' => DemoInductionSeeder::CONTRACTOR_NIK]],
             'karyawan' => ['Demo Karyawan (Pemohon)', 'user', ['jabatan' => 'Teknisi Maintenance', 'departemen' => 'Maintenance', 'employee_id' => 'demo-emp-karyawan']],
             'pemilik' => ['Demo Pemilik Lokasi Refinery', 'user', ['jabatan' => 'Supervisor Refinery', 'departemen' => 'Refinery', 'employee_id' => 'demo-emp-pemilik-1']],
             'pemilik2' => ['Demo Pemilik Lokasi Tank Farm', 'user', ['jabatan' => 'Leader Tank Farm', 'departemen' => 'Tank Farm', 'employee_id' => 'demo-emp-pemilik-2']],
