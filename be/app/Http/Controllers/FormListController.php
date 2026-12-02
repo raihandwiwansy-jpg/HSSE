@@ -51,7 +51,10 @@ class FormListController extends Controller
         ], [], ['title' => 'nama kategori']);
         $items = $this->validItems($request);
 
-        $base = Str::slug($data['title'], '_') ?: 'kategori';
+        // A report keeps a category's answers under the category key, next to its own
+        // fields (observasi, extra, ...). The prefix keeps a category called "Extra" or
+        // "Observasi" from landing on one of those.
+        $base = 'kat_' . (Str::limit(Str::slug($data['title'], '_'), 60, '') ?: 'kategori');
         $key = $base;
         for ($n = 2; FormList::where('form', $data['form'])->where('key', $key)->exists(); $n++) {
             $key = "{$base}_{$n}";
@@ -59,7 +62,7 @@ class FormListController extends Controller
 
         $list = FormList::create([
             'form' => $data['form'],
-            'key' => Str::limit($key, 80, ''),
+            'key' => $key,
             'title' => trim($data['title']),
             'items' => $items,
             'meta' => ['lainnya' => true],

@@ -378,11 +378,16 @@ class PermitController extends Controller
             $workflow['hse_verification'] = $hseData;
             $root->workflow_data = $workflow;
 
-            // The GWP prints HSE's own checklist in section C.
+            // The GWP prints HSE's own checklist in section C. Its copy of that list
+            // becomes the list HSE verified against, which may be newer than the one
+            // the pemohon filled the form against.
             if (is_array($hseData['checklist']['gwp'] ?? null) && $root->jenis === 'gwp') {
-                $this->saveDetail($root, array_merge($this->detailOf($root), [
-                    'checklist_hse' => array_values($hseData['checklist']['gwp']),
-                ]));
+                $detail = $this->detailOf($root);
+                $detail['checklist_hse'] = array_values($hseData['checklist']['gwp']);
+                if (isset($detail[FormList::SNAPSHOT_LISTS]['checklist_hse'])) {
+                    $detail[FormList::SNAPSHOT_LISTS]['checklist_hse']['items'] = $lists['gwp'];
+                }
+                $this->saveDetail($root, $detail);
             }
 
             $this->applySignature($root, 'hse', $this->signature($user));

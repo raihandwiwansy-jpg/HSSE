@@ -7,23 +7,16 @@ import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'react-toastify';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft, CheckCircle, Clock, FileText, MapPin, Calendar,
   User, ClipboardCheck, AlertTriangle, Eye, Trash2, Camera, Printer
 } from 'lucide-react';
 import WifiLoader from '@/components/ui/WifiLoader';
 import SafetyBehaviorPrintView from '@/components/safety-behavior/SafetyBehaviorPrintView';
-
-const CATEGORY_LABELS: Record<string, string> = {
-  ppe: 'A. PPE (Personal Protection Equipment)',
-  position_of_people: 'B. Position Of People (Posisi Kerja Orang)',
-  tools_and_equipment: 'C. Tools and Equipment',
-  housekeeping: 'D. Housekeeping',
-  environment: 'E. Environment',
-  nearmiss: 'F. Nearmiss (Hampir Celaka)',
-  swa: 'G. SWA (Stop Work Authority)',
-};
+import ExtraFieldsView from '@/components/forms/ExtraFieldsView';
+import { useFormLists, formCategories, categoryHeading, snapshotOf, fieldSnapshotOf } from '@/lib/formLists';
+import { type Observation, checklistNotice, storedItems, storedLabelsOf } from '@/components/forms/safetyChecklist';
 
 export default function SafetyBehaviorDetailPage() {
   const params = useParams();
@@ -40,6 +33,16 @@ export default function SafetyBehaviorDetailPage() {
     queryFn: () => getSafetyBehaviorById(Number(params.id)),
   });
   const p: SafetyBehavior | undefined = pData?.data?.data;
+
+  // The report's own copy of the categories wins. Only a report saved before
+  // the copy existed needs today's categories.
+  const observation = p?.observation_data as Observation;
+  const { lists, loading: listsLoading, failed: listsFailed } = useFormLists(p && !snapshotOf(observation) ? 'safety_behavior' : null);
+  const categories = useMemo(
+    () => formCategories(lists, observation, storedLabelsOf(observation), false),
+    [lists, observation],
+  );
+  const listNotice = checklistNotice({ loading: listsLoading, failed: listsFailed });
 
   const reviewMut = useMutation({
     mutationFn: ({ id, c, action }: { id: number; c?: string, action: 'approve' | 'reject' }) => reviewSafetyBehavior(id, c, action),
@@ -141,19 +144,26 @@ export default function SafetyBehaviorDetailPage() {
         </div>
       )}
 
+      {/* Extra fields the report was filled with */}
+      <ExtraFieldsView fields={fieldSnapshotOf(od)} values={od.extra} />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
-        {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
-          const cat = od[key];
+        {listNotice && categories.some(category => od[category.key]) && (
+          <p className={`text-xs italic ${listsFailed ? 'text-red-500' : 'text-gray-400'}`}>{listNotice}</p>
+        )}
+        {!listNotice && categories.map((category, index) => {
+          const cat = od[category.key];
           if (!cat) return null;
-          const items = cat.items || [];
+          // Only what the report stores as answered is listed here
+          const items = storedItems(od, category.key);
           const lainnya = cat.lainnya;
           return (
-            <DetailCard key={key} title={label}>
+            <DetailCard key={category.key} title={categoryHeading(index, category.title)}>
               {items.length > 0 ? (
                 <div className="space-y-1">
-                  {items.map((item: any, i: number) => (
+                  {items.map((item, i) => (
                     <div key={i} className="flex items-center justify-between p-1.5 rounded-lg bg-gray-50 dark:bg-gray-700/30">
-                      <span className="text-xs text-gray-700 dark:text-gray-300">{item.label || item}</span>
+                      <span className="text-xs text-gray-700 dark:text-gray-300">{item.label}</span>
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${item.value === 'safe' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                         {item.value === 'safe' ? 'Safe' : 'At-Risk'}
                       </span>

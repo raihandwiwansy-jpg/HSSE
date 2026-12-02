@@ -22,6 +22,8 @@ class FormList extends Model
         'cse' => 'CSE (Confined Space Entry)',
         'elp' => 'ELP (Electrical Work Permit)',
         'ewp' => 'EWP (Excavation Work Permit)',
+        // No checklist of its own that can be changed, but it takes extra fields.
+        'lwp' => 'LWP (Lifting Work Permit)',
         'rwp' => 'RWP (Radiography Work Permit)',
         'whp' => 'WHP (Working at Height Permit)',
         'hse_verification' => 'Verifikasi HSSE',

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createSafetyBehavior } from '@/lib/api/safetyBehavior';
@@ -9,84 +9,13 @@ import { toast } from 'react-toastify';
 import { ArrowLeft, Send } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import PermitModal from '@/components/permit/PermitModal';
+import DynamicFields from '@/components/permit/DynamicFields';
 import MasterSelect from '@/components/ui/MasterSelect';
 import CameraCapture from '@/components/ui/CameraCapture';
+import { useFormLists, formCategories, categoryHeading } from '@/lib/formLists';
+import { checklistNotice } from '@/components/forms/safetyChecklist';
 
 interface PhotoItem { file: File; preview: string; }
-
-// ============================================================
-// DATA FROM EXCEL: Safety Behavior Observation.xls
-// ============================================================
-
-const PPE_ITEMS = [
-  'Tidak/Menggunakan Safety Shoes',
-  'Tidak/Menggunakan Helmet',
-  'Tidak/Menggunakan Tali dagu',
-  'Tidak/Menggunakan Ear plug/ear muff',
-  'Tidak/Menggunakan Face Shield',
-  'Tidak/Menggunakan Safety Harness',
-  'Tidak/Menggunakan Masker Debu/Masker Gas',
-  'Tidak/Menggunakan Sarung tangan',
-  'Tidak/Menggunakan APD yg sudah dipersyaratkan',
-];
-
-const POSITION_ITEMS = [
-  'Berada pada lokasi temperature/tegangan tinggi*',
-  'Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya*',
-  'Melakukan pekerjaan yg terlalu keras',
-  'Berada di antara/dalam objek yg tertutup/sumber bahaya*',
-  'Terlalu dekat dengan sumber api/bahaya',
-];
-
-const TOOLS_ITEMS = [
-  'Cara penggunaan alat kerja yg salah',
-  'Menggunakan Alat/peralatan yg salah',
-  'Tidak sesuai dengan prosedur yg berlaku',
-  'Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency',
-];
-
-const HOUSEKEEPING_ITEMS = [
-  'Sampah berserakan / Sampah dikumpulkan Rapi',
-  'Tidak /Banyak debu diarea kerja',
-  'Tidak melakukan sesuai dengan prosedur yg berlaku',
-  'Tidak perduli dengan kondisi housekeeping tempat kerja',
-  'Tidak/Tempat kerja berantakan dan kotor',
-];
-
-const ENVIRONMENT_ITEMS = [
-  'Tidak/Mencegah tumpahan kimia/limbah',
-  'Tidak/Melakukan pembersihan tumpahan',
-  'Tidak/ Menangani tumpahan',
-];
-
-const NEARMISS_ITEMS = [
-  'Hampir kena timpa benda lain',
-  'Hampir terjatuh ke dalam lubang terbuka',
-  'Hampir masuk kedalam mesin produksi',
-];
-
-const SWA_ITEMS = [
-  'Bekerja tidak mengunakan Prosedur',
-  'Membahayakan pekerja / mesin/Equipment',
-  'Terkena tumpahan bahan kimia',
-];
-
-interface CategoryConfig {
-  key: string;
-  title: string;
-  items: string[];
-  hasLainnya?: boolean;
-}
-
-const CATEGORIES: CategoryConfig[] = [
-  { key: 'ppe', title: 'A. PPE (Personal Protection Equipment)', items: PPE_ITEMS, hasLainnya: true },
-  { key: 'position_of_people', title: 'B. Position Of People (Posisi Kerja Orang)', items: POSITION_ITEMS, hasLainnya: true },
-  { key: 'tools_and_equipment', title: 'C. Tools and Equipment', items: TOOLS_ITEMS, hasLainnya: true },
-  { key: 'housekeeping', title: 'D. Housekeeping', items: HOUSEKEEPING_ITEMS },
-  { key: 'environment', title: 'E. Environment', items: ENVIRONMENT_ITEMS, hasLainnya: true },
-  { key: 'nearmiss', title: 'F. Nearmiss (Hampir Celaka)', items: NEARMISS_ITEMS, hasLainnya: true },
-  { key: 'swa', title: 'G. SWA (Stop Work Authority)', items: SWA_ITEMS },
-];
 
 export default function CreateSafetyBehaviorPage() {
   const router = useRouter();
@@ -103,6 +32,13 @@ export default function CreateSafetyBehaviorPage() {
   // Safe/At-Risk for each item
   const [nilai, setNilai] = useState<Record<string, Record<string, 'safe' | 'at_risk'>>>({});
   const [lainnya, setLainnya] = useState<Record<string, string>>({});
+  // Answers to the extra fields admin HSE configured for this form
+  const [extra, setExtra] = useState<Record<string, unknown>>({});
+
+  // A new report is filled against today's categories (Master Data > Kustomisasi Form)
+  const { lists, loading: listsLoading, failed: listsFailed } = useFormLists('safety_behavior');
+  const categories = useMemo(() => formCategories(lists, null, () => [], true), [lists]);
+  const listNotice = checklistNotice({ loading: listsLoading, failed: listsFailed });
 
   // Right panel
   const [kategoriPerilaku, setKategoriPerilaku] = useState<'safe' | 'at_risk' | ''>('');
@@ -140,7 +76,7 @@ export default function CreateSafetyBehaviorPage() {
 
   const buildObservationData = () => {
     const data: Record<string, any> = {};
-    CATEGORIES.forEach(cat => {
+    categories.forEach(cat => {
       const items = cat.items
         .filter(item => nilai[cat.key]?.[item])
         .map(item => ({ label: item, value: nilai[cat.key][item] }));
@@ -154,6 +90,7 @@ export default function CreateSafetyBehaviorPage() {
     data.observasi_perilaku = observasiPerilaku;
     data.alasan_beresiko = alasanBeresiko;
     data.perlu_tindakan = perluTindakan;
+    if (Object.keys(extra).length > 0) data.extra = extra;
     return data;
   };
 
@@ -217,18 +154,24 @@ export default function CreateSafetyBehaviorPage() {
           </div>
         </div>
 
+        {/* Extra fields configured by admin HSE */}
+        <DynamicFields permitType="safety_behavior" data={extra} onChange={setExtra} />
+
         {/* Observation Checklist + Report */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
           {/* LEFT: Checklist Categories */}
           <div className="lg:col-span-3 space-y-4">
-            {CATEGORIES.map(cat => {
+            {listNotice && (
+              <p className={`text-xs italic ${listsFailed ? 'text-red-500' : 'text-gray-400'}`}>{listNotice}</p>
+            )}
+            {!listNotice && categories.map((cat, index) => {
               const catNilai = nilai[cat.key] || {};
               const safeCount = Object.values(catNilai).filter(v => v === 'safe').length;
               const atRiskCount = Object.values(catNilai).filter(v => v === 'at_risk').length;
               return (
                 <div key={cat.key} className="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-700 shadow-sm">
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cat.title}</h4>
+                    <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{categoryHeading(index, cat.title)}</h4>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-semibold text-green-600 bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">Safe {safeCount}</span>
                       <span className="text-[10px] font-semibold text-red-600 bg-red-50 dark:bg-red-900/30 px-2 py-0.5 rounded-full">At-Risk {atRiskCount}</span>
@@ -251,7 +194,7 @@ export default function CreateSafetyBehaviorPage() {
                       </div>
                     ))}
                   </div>
-                  {cat.hasLainnya && (
+                  {cat.lainnya && (
                     <div className="mt-2">
                       <label className="text-[10px] text-gray-400">Kondisi lainnya:</label>
                       <input type="text" value={lainnya[cat.key] || ''} onChange={e => setLainnya(prev => ({ ...prev, [cat.key]: e.target.value }))} className="hse-input text-xs mt-1" placeholder="Lainnya..." />
@@ -355,7 +298,7 @@ export default function CreateSafetyBehaviorPage() {
       {/* Sticky Footer */}
       <div className="sticky bottom-0 z-20 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 -mx-3 sm:-mx-6 -mb-3 sm:-mb-6 px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between mt-4 rounded-b-2xl shadow-[0_-8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_-8px_30px_rgb(0,0,0,0.2)]">
         <Button variant="outline" size="sm" onClick={handleClose}><ArrowLeft size={16} /> Batal</Button>
-        <Button size="sm" onClick={handleSubmit} isLoading={createMut.isPending} disabled={!lokasi || !tanggal}><Send size={16} /> Submit ke Admin</Button>
+        <Button size="sm" onClick={handleSubmit} isLoading={createMut.isPending} disabled={!lokasi || !tanggal || Boolean(listNotice)}><Send size={16} /> Submit ke Admin</Button>
       </div>
     </PermitModal>
   );

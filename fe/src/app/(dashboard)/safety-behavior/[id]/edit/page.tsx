@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSafetyBehaviorById, updateSafetyBehavior } from '@/lib/api/safetyBehavior';
@@ -9,40 +9,11 @@ import MasterSelect from '@/components/ui/MasterSelect';
 import { toast } from 'react-toastify';
 import { ArrowLeft, Save, Camera, Trash2 } from 'lucide-react';
 import PermitModal from '@/components/permit/PermitModal';
-
-const PPE_ITEMS = [
-  'Tidak/Menggunakan Safety Shoes', 'Tidak/Menggunakan Helmet', 'Tidak/Menggunakan Tali dagu',
-  'Tidak/Menggunakan Ear plug/ear muff', 'Tidak/Menggunakan Face Shield', 'Tidak/Menggunakan Safety Harness',
-  'Tidak/Menggunakan Masker Debu/Masker Gas', 'Tidak/Menggunakan Sarung tangan', 'Tidak/Menggunakan APD yg sudah dipersyaratkan',
-];
-const POSITION_ITEMS = [
-  'Berada pada lokasi temperature/tegangan tinggi*', 'Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya*',
-  'Melakukan pekerjaan yg terlalu keras', 'Berada di antara/dalam objek yg tertutup/sumber bahaya*',
-  'Terlalu dekat dengan sumber api/bahaya',
-];
-const TOOLS_ITEMS = [
-  'Cara penggunaan alat kerja yg salah', 'Menggunakan Alat/peralatan yg salah',
-  'Tidak sesuai dengan prosedur yg berlaku', 'Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency',
-];
-const HOUSEKEEPING_ITEMS = [
-  'Sampah berserakan / Sampah dikumpulkan Rapi', 'Tidak /Banyak debu diarea kerja',
-  'Tidak melakukan sesuai dengan prosedur yg berlaku', 'Tidak perduli dengan kondisi housekeeping tempat kerja',
-  'Tidak/Tempat kerja berantakan dan kotor',
-];
-const ENVIRONMENT_ITEMS = ['Tidak/Mencegah tumpahan kimia/limbah', 'Tidak/Melakukan pembersihan tumpahan', 'Tidak/ Menangani tumpahan'];
-const NEARMISS_ITEMS = ['Hampir kena timpa benda lain', 'Hampir terjatuh ke dalam lubang terbuka', 'Hampir masuk kedalam mesin produksi'];
-const SWA_ITEMS = ['Bekerja tidak mengunakan Prosedur', 'Membahayakan pekerja / mesin/Equipment', 'Terkena tumpahan bahan kimia'];
-
-interface CategoryConfig { key: string; title: string; items: string[]; hasLainnya?: boolean }
-const CATEGORIES: CategoryConfig[] = [
-  { key: 'ppe', title: 'A. PPE (Personal Protection Equipment)', items: PPE_ITEMS, hasLainnya: true },
-  { key: 'position_of_people', title: 'B. Position Of People', items: POSITION_ITEMS, hasLainnya: true },
-  { key: 'tools_and_equipment', title: 'C. Tools and Equipment', items: TOOLS_ITEMS, hasLainnya: true },
-  { key: 'housekeeping', title: 'D. Housekeeping', items: HOUSEKEEPING_ITEMS },
-  { key: 'environment', title: 'E. Environment', items: ENVIRONMENT_ITEMS, hasLainnya: true },
-  { key: 'nearmiss', title: 'F. Nearmiss (Hampir Celaka)', items: NEARMISS_ITEMS, hasLainnya: true },
-  { key: 'swa', title: 'G. SWA (Stop Work Authority)', items: SWA_ITEMS },
-];
+import DynamicFields from '@/components/permit/DynamicFields';
+import { useFormLists, formCategories, categoryHeading } from '@/lib/formLists';
+import {
+  type Observation, checklistNotice, storedCategoryKeys, storedExtra, storedItems, storedLabelsOf, storedLainnya,
+} from '@/components/forms/safetyChecklist';
 
 export default function EditSafetyBehaviorPage() {
   const params = useParams();
@@ -57,6 +28,8 @@ export default function EditSafetyBehaviorPage() {
   const [kasubag, setKasubag] = useState('');
   const [nilai, setNilai] = useState<Record<string, Record<string, 'safe' | 'at_risk'>>>({});
   const [lainnya, setLainnya] = useState<Record<string, string>>({});
+  // Answers to the extra fields admin HSE configured for this form
+  const [extra, setExtra] = useState<Record<string, unknown>>({});
   const [kategoriPerilaku, setKategoriPerilaku] = useState<'safe' | 'at_risk' | ''>('');
   const [aktivitas, setAktivitas] = useState('');
   const [observasiPerilaku, setObservasiPerilaku] = useState('');
@@ -74,6 +47,17 @@ export default function EditSafetyBehaviorPage() {
     queryFn: () => getSafetyBehaviorById(Number(params.id)),
   });
   const p = pData?.data?.data;
+  const observation: Observation = p?.observation_data;
+
+  // Editing fills the report against today's categories. Labels and categories
+  // the report already stores but that are no longer listed stay in the form,
+  // so saving does not drop them.
+  const { lists, loading: listsLoading, failed: listsFailed } = useFormLists('safety_behavior');
+  const categories = useMemo(
+    () => formCategories(lists, observation, storedLabelsOf(observation), true),
+    [lists, observation],
+  );
+  const listNotice = checklistNotice({ loading: listsLoading, failed: listsFailed });
 
   useEffect(() => {
     if (p) {
@@ -93,19 +77,19 @@ export default function EditSafetyBehaviorPage() {
       setTindakanPerbaikan(p.tindakan_perbaikan || '');
       setDueDate(p.due_date || '');
 
+      // Every category the report stores, whether or not it is still listed today
       const nl: Record<string, Record<string, 'safe' | 'at_risk'>> = {};
       const lny: Record<string, string> = {};
-      CATEGORIES.forEach(cat => {
-        const catData = (od as any)[cat.key];
-        if (catData) {
-          const items: Record<string, 'safe' | 'at_risk'> = {};
-          (catData.items || []).forEach((item: any) => { items[item.label || item] = item.value; });
-          if (Object.keys(items).length > 0) nl[cat.key] = items;
-          if (catData.lainnya) lny[cat.key] = catData.lainnya;
-        }
+      storedCategoryKeys(od).forEach(key => {
+        const items: Record<string, 'safe' | 'at_risk'> = {};
+        storedItems(od, key).forEach(item => { if (item.value) items[item.label] = item.value; });
+        if (Object.keys(items).length > 0) nl[key] = items;
+        const other = storedLainnya(od, key);
+        if (other) lny[key] = other;
       });
       setNilai(nl);
       setLainnya(lny);
+      setExtra(storedExtra(od));
       setShowModal(true);
     }
   }, [p]);
@@ -139,12 +123,13 @@ export default function EditSafetyBehaviorPage() {
 
   const buildObservationData = () => {
     const data: Record<string, any> = {};
-    CATEGORIES.forEach(cat => {
+    categories.forEach(cat => {
       const items = cat.items.filter(item => nilai[cat.key]?.[item]).map(item => ({ label: item, value: nilai[cat.key][item] }));
       if (items.length > 0 || lainnya[cat.key]) { data[cat.key] = { items }; if (lainnya[cat.key]) data[cat.key].lainnya = lainnya[cat.key]; }
     });
     if (kategoriPerilaku) data.kategori_perilaku = kategoriPerilaku;
     data.aktivitas = aktivitas; data.observasi_perilaku = observasiPerilaku; data.alasan_beresiko = alasanBeresiko; data.perlu_tindakan = perluTindakan;
+    if (Object.keys(extra).length > 0) data.extra = extra;
     return data;
   };
 
@@ -186,16 +171,22 @@ export default function EditSafetyBehaviorPage() {
           </div>
         </div>
 
+        {/* Extra fields configured by admin HSE */}
+        <DynamicFields permitType="safety_behavior" data={extra} onChange={setExtra} />
+
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
           <div className="lg:col-span-3 space-y-4">
-            {CATEGORIES.map(cat => {
+            {listNotice && (
+              <p className={`text-xs italic ${listsFailed ? 'text-red-500' : 'text-gray-400'}`}>{listNotice}</p>
+            )}
+            {!listNotice && categories.map((cat, index) => {
               const catNilai = nilai[cat.key] || {};
               const safeCount = Object.values(catNilai).filter(v => v === 'safe').length;
               const atRiskCount = Object.values(catNilai).filter(v => v === 'at_risk').length;
               return (
                 <div key={cat.key} className="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-700 shadow-sm">
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cat.title}</h4>
+                    <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{categoryHeading(index, cat.title)}</h4>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-semibold text-green-600 bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">Safe {safeCount}</span>
                       <span className="text-[10px] font-semibold text-red-600 bg-red-50 dark:bg-red-900/30 px-2 py-0.5 rounded-full">At-Risk {atRiskCount}</span>
@@ -214,7 +205,7 @@ export default function EditSafetyBehaviorPage() {
                       </div>
                     ))}
                   </div>
-                  {cat.hasLainnya && <div className="mt-2"><label className="text-[10px] text-gray-400">Kondisi lainnya:</label><input type="text" value={lainnya[cat.key] || ''} onChange={e => setLainnya(prev => ({ ...prev, [cat.key]: e.target.value }))} className="hse-input text-xs mt-1" /></div>}
+                  {cat.lainnya && <div className="mt-2"><label className="text-[10px] text-gray-400">Kondisi lainnya:</label><input type="text" value={lainnya[cat.key] || ''} onChange={e => setLainnya(prev => ({ ...prev, [cat.key]: e.target.value }))} className="hse-input text-xs mt-1" /></div>}
                 </div>
               );
             })}
@@ -279,7 +270,7 @@ export default function EditSafetyBehaviorPage() {
 
       <div className="sticky bottom-0 z-20 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 -mx-3 sm:-mx-6 -mb-3 sm:-mb-6 px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between mt-4 rounded-b-2xl shadow-[0_-8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_-8px_30px_rgb(0,0,0,0.2)]">
         <Button variant="outline" size="sm" onClick={handleClose}><ArrowLeft size={16} /> Batal</Button>
-        <Button size="sm" onClick={handleSave} isLoading={updateMut.isPending} disabled={!lokasi || !tanggal}><Save size={16} /> Simpan</Button>
+        <Button size="sm" onClick={handleSave} isLoading={updateMut.isPending} disabled={!lokasi || !tanggal || Boolean(listNotice)}><Save size={16} /> Simpan</Button>
       </div>
     </PermitModal>
   );

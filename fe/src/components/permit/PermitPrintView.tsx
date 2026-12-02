@@ -1,6 +1,9 @@
 'use client';
 
 import { Permit } from '@/types';
+import ExtraFieldsView from '@/components/forms/ExtraFieldsView';
+import { fieldSnapshotOf } from '@/lib/formLists';
+import { answeredLabels, cseInisial, elpIsolasi, usePermitLists } from './usePermitList';
 
 interface PermitPrintViewProps {
   permit: Permit;
@@ -47,6 +50,16 @@ function V({ v }: { v: unknown }) {
 
 function Ck({ v }: { v: unknown }) {
   return <span style={{ fontSize: '9px' }}>{v ? '☑' : '☐'}</span>;
+}
+
+/** One table row shown instead of a checklist that cannot be drawn yet (usePermitLists().note). */
+function ListNote({ text, cols }: { text: string; cols: number }) {
+  return <tr><td style={{ ...S.chkTd, color: '#888' }} colSpan={cols}>{text}</td></tr>;
+}
+
+/** The extra fields admin HSE added to the form, as the document was filled. */
+function ExtraFields({ det }: { det: Record<string, unknown> }) {
+  return <ExtraFieldsView variant="print" fields={fieldSnapshotOf(det)} values={det} />;
 }
 
 function DocHeader({ permit, jc }: { permit: Permit; jc: { label: string; doc: string } }) {
@@ -294,12 +307,16 @@ function FourPartySignature({
    Source: gwp.xls (FORM Rev.1 - OK)
    ================================================================= */
 function GwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permit }) {
-  const CP = ['Peralatan telah dipisahkan/di kosongkan/dibersihkan dari bekas bahan mudah terbakar/gas', 'Peralatan telah dipasang label/memutus aliran listrik/mengunci dengan LOTO', 'Penutup main hole dan saluran pembuangan telah tertutup', 'Petugas operasi telah menggunakan/melengkapi APD yang diperlukan', 'Perlakuan lain yang dilakukan, sebutkan'];
-  const CH = ['Daerah kerja telah diperiksa dari kebocoran atau bahaya lain dan telah dipasang tanda-tanda yang benar termasuk arah angin', 'Semua tindakan pencegahan untuk bahaya listrik, steam, hidrolik dll telah diperiksa dan diberi label', 'Persyaratan penerangan daerah kerja telah memenuhi standar/layak', 'Memastikan tidak ada sumber api dekat bahan mudah terbakar', 'Memastikan tidak ada pelepasan bahan mudah terbakar dari pekerjaan lain di sekitar area kerja'];
-  const PPE = ['Helmet', 'Safety shoes', 'Seragam kerja', 'Masker', 'Safety Harness', 'Goggle', 'Sarung tangan', 'Safety Boots', 'Ear plug', 'Ear Muff'];
   const pc = (det.checklist_pemohon as string[]) || [];
   const hc = (det.checklist_hse as string[]) || [];
   const pp = (det.ppe_checklist as string[]) || [];
+  // The lists the permit was filled against (its own copy), or today's when it has none.
+  const lists = usePermitLists('gwp', det);
+  const CP = lists.items('checklist_pemohon', pc);
+  const CH = lists.items('checklist_hse', hc);
+  const PPE = lists.items('ppe', pp);
+  const safetyNote = lists.note('checklist_pemohon', 'checklist_hse');
+  const ppeNote = lists.note('ppe');
   return (
     <>
       {/* A. Identitas Permintaan Izin Kerja */}
@@ -384,17 +401,18 @@ function GwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
         <table style={S.chkTbl}>
           <thead><tr>
             <th style={{ ...S.chkTh, width: '42%' }}>Daftar Check Untuk Pemohon Izin</th>
-            <th style={{ ...S.chkTh, width: '8%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '8%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '42%' }}>Daftar Check Untuk HSE</th>
-            <th style={{ ...S.chkTh, width: '8%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '8%', textAlign: 'center' }}>✓</th>
           </tr></thead>
           <tbody>
-            {CP.map((item, i) => (
+            {safetyNote ? <ListNote text={safetyNote} cols={4} /> : Array.from({ length: Math.max(CP.length, CH.length) }, (_, i) => (
+              // The two lists can differ in length: the shorter side stays empty.
               <tr key={i}>
-                <td style={S.chkTd}>{item}</td>
-                <td style={{ ...S.chkTd, textAlign: 'center' }}>{pc.includes(item) ? '☑' : '☐'}</td>
+                <td style={S.chkTd}>{CP[i] || ''}</td>
+                <td style={{ ...S.chkTd, textAlign: 'center' }}>{CP[i] ? (pc.includes(CP[i]) ? '☑' : '☐') : ''}</td>
                 <td style={S.chkTd}>{CH[i] || ''}</td>
-                <td style={{ ...S.chkTd, textAlign: 'center' }}>{CH[i] && hc.includes(CH[i]) ? '☑' : '☐'}</td>
+                <td style={{ ...S.chkTd, textAlign: 'center' }}>{CH[i] ? (hc.includes(CH[i]) ? '☑' : '☐') : ''}</td>
               </tr>
             ))}
           </tbody>
@@ -407,12 +425,12 @@ function GwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
         <table style={S.chkTbl}>
           <thead><tr>
             <th style={{ ...S.chkTh, width: '42%' }}>Peralatan Keamanan</th>
-            <th style={{ ...S.chkTh, width: '8%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '8%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '42%' }}>Peralatan Keamanan</th>
-            <th style={{ ...S.chkTh, width: '8%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '8%', textAlign: 'center' }}>✓</th>
           </tr></thead>
           <tbody>
-            {Array.from({ length: Math.ceil(PPE.length / 2) }, (_, i) => {
+            {ppeNote ? <ListNote text={ppeNote} cols={4} /> : Array.from({ length: Math.ceil(PPE.length / 2) }, (_, i) => {
               const l = PPE[i * 2], r = PPE[i * 2 + 1];
               return (
                 <tr key={i}>
@@ -426,6 +444,8 @@ function GwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
           </tbody>
         </table>
       </div>
+
+      <ExtraFields det={det} />
 
       {/* F. Persetujuan Izin */}
       <div style={S.section}>
@@ -536,16 +556,18 @@ function GwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
    Source: hwp.xlsx (HWP-OK)
    ================================================================= */
 function HwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permit }) {
-  const B1 = ['Flames/Welding/Percikan Api (Sparks)', 'Produk Mudah Terbakar (Flammable products)', 'Spontaneous Fire/Ignition', 'CO, H2O, Asphyxia/Intoxication', 'Toxic/Produk Korosif', 'Gas/Cairan dalam wadah bertekanan', 'Isolasi dengan blind flange sederhana', 'Lainnya'];
-  const B2 = ['Terdapat Area Kerja yang Berdekatan', 'Penghilangan Kisi/Pegangan Tangan', 'Area dibawah Resiko Spesifik', 'Kebisingan', 'Radiasi', 'Keberadaan Kabel/Pipa', 'Peralatan Bertegangan', 'Panel Bertegangan', 'Temperatur Tinggi/Rendah', 'Bahaya Biologi'];
-  const B3 = ['Bagian Bergerak/Berputar', 'Kondisi Cuaca', 'Bekerja dengan Alat Berat', 'Pengangkatan Kritis', 'Bekerja dekat Pinggiran Air', 'Bekerja didalam Galian', 'Area Terbatas', 'Bekerja Pada Ketinggian (>1.8m)', 'Bekerja pada Temporary Platform', 'Memerlukan Scaffolding Tube >3m'];
-  const PPE = ['Safety shoes', 'Helmet', 'Safety Glasses', 'High Reflective Vest', 'Pakaian Lengan Panjang', 'PVC Gloves', 'SCBA', 'Dust Mask', 'Face Shield', 'Alat Pelindung Pendengaran', 'Full Body Overall', 'Pakaian Overall untuk Chemicals', 'Full Body Harness', 'Life Lines', 'Life Jacket', 'Individual Gas Tester', 'Goggles', 'Welding Mask', 'HEPA Mask', '*PPE Khusus (Katun, Antistatik)'];
-  const PER = ['Fire Fighting Equipment', 'Peralatan Emergency', 'Penerangan Tambahan Temporary', 'Tersedia Akses Jalan', 'Safety Sign/Barikade', 'Alat Komunikasi untuk Keamanan', 'Selimut Api/Fire Blanket', 'PPE Khusus Untuk Area Spesifik'];
-  const PSY = ['Diperlukan Fire Watchman', 'Pengujian Gas', 'Pengujian Gas Secara Kontinyu', 'Peralatan Penekan/Pembuang Udara', 'Berventilasi Alami/Mekanik', 'Peralatan Penguras', 'Pemurnian Gas Inert', 'Monitoring HSE Permanen', 'Larangan Bekerja Sendirian', 'Isolasi Elektrikal/Lock-Out', 'Isolasi Mekanikal/Lock-Out', 'Area Bebas Bahan Mudah Terbakar', 'Pemantauan Area Masuk/Entry Watch', 'Monitoring Permanen (Ruang Terbatas)'];
   const bh = (det.bahaya_checklist as string[]) || [];
   const ppe = (det.ppe_checklist as string[]) || [];
   const per = (det.peralatan_lain_checklist as string[]) || [];
   const psy = (det.persyaratan_lain_checklist as string[]) || [];
+  const lists = usePermitLists('hwp', det);
+  // The three bahaya columns share bahaya_checklist.
+  const { bahaya_1: B1, bahaya_2: B2, bahaya_3: B3 } = lists.groupItems(['bahaya_1', 'bahaya_2', 'bahaya_3'], bh);
+  const PPE = lists.items('ppe', ppe);
+  const PER = lists.items('peralatan_lain', per);
+  const PSY = lists.items('persyaratan_lain', psy);
+  const bahayaNote = lists.note('bahaya_1', 'bahaya_2', 'bahaya_3');
+  const ppeNote = lists.note('ppe', 'peralatan_lain', 'persyaratan_lain');
   return (
     <>
       <div style={S.section}>
@@ -564,15 +586,15 @@ function HwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
         <div style={S.sectionTitle}>SECTION B: Analisa Bahaya Terkait</div>
         <table style={S.chkTbl}>
           <thead><tr>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '29%' }}>Kolom 1</th>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '29%' }}>Kolom 2</th>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '30%' }}>Kolom 3</th>
           </tr></thead>
           <tbody>
-            {Array.from({ length: Math.max(B1.length, B2.length, B3.length) }, (_, i) => (
+            {bahayaNote ? <ListNote text={bahayaNote} cols={6} /> : Array.from({ length: Math.max(B1.length, B2.length, B3.length) }, (_, i) => (
               <tr key={i}>
                 <td style={{ ...S.chkTd, textAlign: 'center' }}>{B1[i] && bh.includes(B1[i]) ? '☑' : '☐'}</td>
                 <td style={S.chkTd}>{B1[i] || ''}</td>
@@ -594,15 +616,15 @@ function HwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
         <div style={S.sectionTitle}>SECTION C: PPE &amp; Peralatan</div>
         <table style={S.chkTbl}>
           <thead><tr>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '28%' }}>Alat Pelindung Pribadi (PPE)</th>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '28%' }}>Peralatan Lainnya</th>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '32%' }}>Persyaratan Lainnya</th>
           </tr></thead>
           <tbody>
-            {Array.from({ length: Math.max(PPE.length, PER.length, PSY.length) }, (_, i) => (
+            {ppeNote ? <ListNote text={ppeNote} cols={6} /> : Array.from({ length: Math.max(PPE.length, PER.length, PSY.length) }, (_, i) => (
               <tr key={i}>
                 <td style={{ ...S.chkTd, textAlign: 'center' }}>{PPE[i] && ppe.includes(PPE[i]) ? '☑' : '☐'}</td>
                 <td style={S.chkTd}>{PPE[i] || ''}</td>
@@ -622,6 +644,8 @@ function HwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
           <tr><td style={S.lbl}>Instruksi Tambahan</td><td style={S.val}><V v={det.instruksi_tambahan} /></td><td style={S.lbl}>Mitigasi Bahaya</td><td style={S.val}><Ck v={det.mitigasi_bahaya} /></td></tr>
         </tbody></table>
       </div>
+
+      <ExtraFields det={det} />
 
       <div style={S.section}>
         <div style={S.sectionTitle}>SECTION E: Persetujuan Izin Kerja</div>
@@ -678,8 +702,10 @@ function HwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
    Source: cse.xlsx (CSE (1)-ok)
    ================================================================= */
 function CsePrint({ det, permit }: { det: Record<string, unknown>; permit: Permit }) {
-  const CHK = ['Semua ketentuan dan persyaratan sesuai Izin Kerja terkait', 'Pengawasan Area Masuk', 'Alat PPE dan/atau pakaian khusus', 'Alat pelindung pernapasan', 'Tanda larangan sebagai barikade area kerja', 'Rencana penyelamatan telah disiapkan', 'Pencahayaan, Ventilasi', 'Isolasi/Peralatan pengaman (LOTO)', 'Lainnya'];
   const ck = (det.checklist_persyaratan as string[]) || [];
+  const lists = usePermitLists('cse', det);
+  const CHK = lists.items('persyaratan', [...ck, ...answeredLabels(det, 'checklist_inisial')]);
+  const chkNote = lists.note('persyaratan');
   const daftar = (det.daftar_orang as Array<{ nama: string; masuk: string; keluar: string }>) || [];
   return (
     <>
@@ -783,12 +809,12 @@ function CsePrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
             <th style={{ ...S.chkTh, width: '13%' }}>Inisial</th>
           </tr></thead>
           <tbody>
-            {CHK.map((item, i) => (
+            {chkNote ? <ListNote text={chkNote} cols={4} /> : CHK.map((item, i) => (
               <tr key={i}>
                 <td style={{ ...S.chkTd, textAlign: 'center' }}>{i + 1}</td>
                 <td style={S.chkTd}>{item}</td>
                 <td style={{ ...S.chkTd, textAlign: 'center' }}>{ck.includes(item) ? '☑' : '☐'}</td>
-                <td style={S.chkTd}><V v={det[`checklist_inisial_${i}`]} /></td>
+                <td style={S.chkTd}><V v={cseInisial(det, item, i)} /></td>
               </tr>
             ))}
           </tbody>
@@ -797,6 +823,8 @@ function CsePrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
           <tr><td style={S.lbl}>Alat Pernapasan</td><td style={S.val}><V v={det.nama_alat_pernapasan} /></td><td style={S.lbl}>Tambahan Kondisi Bahaya</td><td style={S.val}><V v={det.tambahan_kondisi_bahaya} /></td></tr>
         </tbody></table>
       </div>
+
+      <ExtraFields det={det} />
 
       <div style={S.section}>
         <div style={S.sectionTitle}>Section C - Pengesahan</div>
@@ -826,7 +854,9 @@ function CsePrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
    Source: elwp.xlsx (electrical LOTO (1)-OK)
    ================================================================= */
 function ElpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permit }) {
-  const CHK = ['Breaker Mati', 'Racking out/Down Breaker', 'Shutters Terkunci + Nomor Padlock', 'Mengubah Main Isolator ke Keadaan Mati', 'C.B/Isolator Terkunci', 'Menghilangkan Sekring Utama', 'Memantau No. Voltase', 'Pembumian di Area Bilik', 'Pembumian Tambahan', 'Penghilangan Sekring Kendali', 'Padlock dan Taken terpasang', 'Tanda Peringatan Terpasang di Setiap Bilik', 'Sistem Penguncian Halon atau CO2', 'Isolasi Heater', 'Posisi dan Nomor Pembumian'];
+  const lists = usePermitLists('elp', det);
+  const CHK = lists.items('isolasi', answeredLabels(det, 'checklist_isolasi'));
+  const chkNote = lists.note('isolasi');
   return (
     <>
       <div style={S.section}>
@@ -854,12 +884,12 @@ function ElpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
             <th style={{ ...S.chkTh, width: '10%', textAlign: 'center' }}>TIDAK</th>
           </tr></thead>
           <tbody>
-            {CHK.map((item, i) => (
+            {chkNote ? <ListNote text={chkNote} cols={4} /> : CHK.map((item, i) => (
               <tr key={i}>
                 <td style={{ ...S.chkTd, textAlign: 'center' }}>{i + 1}</td>
                 <td style={S.chkTd}>{item}</td>
-                <td style={{ ...S.chkTd, textAlign: 'center' }}>{det[`checklist_${i}`] === true ? '◉' : '○'}</td>
-                <td style={{ ...S.chkTd, textAlign: 'center' }}>{det[`checklist_${i}`] === false ? '◉' : '○'}</td>
+                <td style={{ ...S.chkTd, textAlign: 'center' }}>{elpIsolasi(det, item, i) === 'ya' ? '◉' : '○'}</td>
+                <td style={{ ...S.chkTd, textAlign: 'center' }}>{elpIsolasi(det, item, i) === 'tidak' ? '◉' : '○'}</td>
               </tr>
             ))}
           </tbody>
@@ -873,6 +903,8 @@ function ElpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
           <tr><td style={S.lbl}>Tanggal</td><td style={S.val}><V v={det.otorisasi_isolasi_tanggal} /></td><td style={S.lbl}>Waktu</td><td style={S.val}><V v={det.otorisasi_isolasi_waktu} /></td></tr>
         </tbody></table>
       </div>
+
+      <ExtraFields det={det} />
 
       <div style={S.section}>
         <div style={S.sectionTitle}>Persetujuan</div>
@@ -920,10 +952,11 @@ function ElpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
    Source: ewp.xlsx (EWP (1)-ok)
    ================================================================= */
 function EwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permit }) {
-  const COL1 = ['Power Cables', 'Flooding/Banjir', 'Vehicular Traffic/Lalu Lintas Kendaraan', 'Sewer/Drainage Pipe Work (Saluran Air/Pipa)'];
-  const COL2 = ['Proses Piping', 'Cave-in Potential/Potensi Terjebak', 'Noice/Kebisingan', 'Efek Getaran Akibat Penggalian'];
-  const COL3 = ['Communication Cable', 'Bahan Mudah Terbakar/Beracun', 'Pengrusakan Alat/Pondasi', 'Terlampir Plot Plan Lokasi Pekerjaan'];
-  const hazards = det.daftar_bahaya as string[] || [];
+  const hazards = (det.bahaya_ewp as string[]) || [];
+  const lists = usePermitLists('ewp', det);
+  // One list, printed across three columns: row by row, left to right.
+  const BAHAYA = lists.items('bahaya', hazards);
+  const bahayaNote = lists.note('bahaya');
 
   return (
     <>
@@ -994,27 +1027,30 @@ function EwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
         <div style={S.sectionTitle}>SECTION C: Bahaya-Bahaya Terkait untuk Pekerjaan Penggalian (Diisi Oleh Pemberi Izin)</div>
         <table style={S.chkTbl}>
           <thead><tr>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '29%' }}>Kolom 1</th>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '29%' }}>Kolom 2</th>
-            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>Ö</th>
+            <th style={{ ...S.chkTh, width: '4%', textAlign: 'center' }}>✓</th>
             <th style={{ ...S.chkTh, width: '30%' }}>Kolom 3</th>
           </tr></thead>
           <tbody>
-            {Array.from({ length: Math.max(COL1.length, COL2.length, COL3.length) }, (_, i) => (
-              <tr key={i}>
-                <td style={{ ...S.chkTd, textAlign: 'center' }}>{COL1[i] && hazards.includes(COL1[i]) ? '☑' : '☐'}</td>
-                <td style={S.chkTd}>{COL1[i] || ''}</td>
-                <td style={{ ...S.chkTd, textAlign: 'center' }}>{COL2[i] && hazards.includes(COL2[i]) ? '☑' : '☐'}</td>
-                <td style={S.chkTd}>{COL2[i] || ''}</td>
-                <td style={{ ...S.chkTd, textAlign: 'center' }}>{COL3[i] && hazards.includes(COL3[i]) ? '☑' : '☐'}</td>
-                <td style={S.chkTd}>{COL3[i] || ''}</td>
-              </tr>
-            ))}
+            {bahayaNote ? <ListNote text={bahayaNote} cols={6} /> : Array.from({ length: Math.ceil(BAHAYA.length / 3) }, (_, i) => {
+              const [c1, c2, c3] = [BAHAYA[i * 3], BAHAYA[i * 3 + 1], BAHAYA[i * 3 + 2]];
+              return (
+                <tr key={i}>
+                  <td style={{ ...S.chkTd, textAlign: 'center' }}>{c1 && hazards.includes(c1) ? '☑' : '☐'}</td>
+                  <td style={S.chkTd}>{c1 || ''}</td>
+                  <td style={{ ...S.chkTd, textAlign: 'center' }}>{c2 && hazards.includes(c2) ? '☑' : '☐'}</td>
+                  <td style={S.chkTd}>{c2 || ''}</td>
+                  <td style={{ ...S.chkTd, textAlign: 'center' }}>{c3 && hazards.includes(c3) ? '☑' : '☐'}</td>
+                  <td style={S.chkTd}>{c3 || ''}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-        <p style={{ fontSize: '6px', margin: '2px 0 0' }}><b>Lain-lain (Jelaskan):</b> <V v={det.bahaya_lainnya} /></p>
+        <p style={{ fontSize: '6px', margin: '2px 0 0' }}><b>Lain-lain (Jelaskan):</b> <V v={det.bahaya_lain} /></p>
       </div>
 
       <div style={S.section}>
@@ -1092,6 +1128,8 @@ function EwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
         </table>
       </div>
 
+      <ExtraFields det={det} />
+
       <div style={S.section}>
         <div style={S.sectionTitle}>SECTION F: Validasi dan Kewenangan</div>
         <table style={S.appTbl}>
@@ -1167,6 +1205,8 @@ function LwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
         </table>
       </div>
 
+      <ExtraFields det={det} />
+
       <div style={S.section}>
         <div style={S.sectionTitle}>Otorisasi Penandatanganan</div>
         <table style={S.appTbl}>
@@ -1221,6 +1261,8 @@ function RwpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
         </tbody></table>
       </div>
 
+      <ExtraFields det={det} />
+
       <div style={S.section}>
         <div style={S.sectionTitle}>SECTION C: Pengesahan</div>
         <table style={S.appTbl}>
@@ -1267,6 +1309,8 @@ function WhpPrint({ det, permit }: { det: Record<string, unknown>; permit: Permi
           <tr><td style={S.lbl}>Pengamat Safety</td><td style={S.val} colSpan={3}><V v={det.nama_pengamat_safety} /></td></tr>
         </tbody></table>
       </div>
+
+      <ExtraFields det={det} />
 
       <div style={S.section}>
         <div style={S.sectionTitle}>SECTION 3: Verifikasi &amp; Persetujuan</div>

@@ -12,6 +12,7 @@ use App\Models\MasterBahaya;
 use App\Models\MasterChecklist;
 use App\Models\MasterKategoriPatrol;
 use App\Models\MasterPeralatan;
+use App\Models\MasterPermitField;
 use App\Models\MasterPersonil;
 use App\Models\MasterRisiko;
 use App\Models\Permit;
@@ -91,6 +92,7 @@ class DemoDataSeeder extends Seeder
         $this->seedUsers($password);
         $this->seedLocations();
         $this->seedMasterData();
+        $this->seedFormCustomization();
 
         try {
             $this->seedPermits();
@@ -129,6 +131,10 @@ class DemoDataSeeder extends Seeder
         foreach (self::MASTER_MODELS + self::RETIRED_MASTER_MODELS as $model => $column) {
             $model::where($column, 'like', self::MASTER_PREFIX . '%')->delete();
         }
+
+        // The demo category and extra field of Kustomisasi Form. Shipped lists are never touched.
+        FormList::where('is_default', false)->where('title', 'like', self::MASTER_PREFIX . '%')->delete();
+        MasterPermitField::where('field_label', 'like', self::MASTER_PREFIX . '%')->delete();
     }
 
     /** Remove accounts together with the permits and safety reports they made. */
@@ -294,6 +300,45 @@ class DemoDataSeeder extends Seeder
         foreach (['APD', 'Housekeeping', 'Prosedur kerja', 'Peralatan dan perkakas', 'Kondisi lingkungan'] as $nama) {
             MasterKategoriPatrol::create(['nama' => $prefix . $nama]);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Kustomisasi Form: a category and an extra field admin HSE added
+    // ------------------------------------------------------------------
+
+    /** Key of the Safety Patrol category the demo adds, and name of the extra field. */
+    const DEMO_CATEGORY = 'demo_kendaraan_alat_berat';
+    const DEMO_FIELD = 'extra_demo_kondisi_cuaca';
+
+    private function seedFormCustomization(): void
+    {
+        // The shipped lists are in the table from the migration; a fresh test database has them too.
+        FormList::seedDefaults();
+
+        FormList::create([
+            'form' => 'safety_patrol',
+            'key' => self::DEMO_CATEGORY,
+            'title' => self::MASTER_PREFIX . 'Kendaraan dan Alat Berat',
+            'items' => [
+                'Forklift melaju melebihi batas kecepatan area',
+                'Operator tidak memakai sabuk pengaman',
+                'Alat berat beroperasi tanpa pemandu (signalman)',
+            ],
+            'meta' => ['lainnya' => true],
+            'urutan' => (int) FormList::where('form', 'safety_patrol')->max('urutan') + 1,
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+
+        MasterPermitField::create([
+            'permit_type' => 'safety_patrol',
+            'field_name' => self::DEMO_FIELD,
+            'field_label' => self::MASTER_PREFIX . 'Kondisi cuaca',
+            'field_type' => 'dropdown',
+            'options' => ['Cerah', 'Berawan', 'Hujan'],
+            'is_required' => false,
+            'urutan' => 1,
+        ]);
     }
 
     // ------------------------------------------------------------------
@@ -700,8 +745,11 @@ class DemoDataSeeder extends Seeder
                 'auditee' => 'Tim operasi ' . $lokasi,
                 'leader' => 'Leader shift 1',
                 'observation_data' => json_encode([
-                    'ppe' => ['items' => [['label' => 'Kepala', 'checked' => true]], 'lainnya' => 'Dua pekerja tidak memakai sarung tangan'],
-                    'procedure_housekeeping' => ['items' => [], 'lainnya' => 'Ceceran minyak di lantai dekat pompa'],
+                    'ppe' => ['items' => [['label' => 'Tidak/Menggunakan Helmet', 'checked' => true]], 'lainnya' => 'Dua pekerja tidak memakai sarung tangan'],
+                    'procedure_housekeeping' => ['items' => [['label' => 'Tempat kerja berantakan dan kotor', 'checked' => true]], 'lainnya' => 'Ceceran minyak di lantai dekat pompa'],
+                    // The category and the extra field admin HSE added under Kustomisasi Form.
+                    self::DEMO_CATEGORY => ['items' => [['label' => 'Forklift melaju melebihi batas kecepatan area', 'checked' => true]]],
+                    'extra' => [self::DEMO_FIELD => ['Cerah', 'Berawan', 'Hujan'][$i % 3]],
                     'observasi' => 'Demo: ' . $state . '. Ditemukan ceceran minyak dan APD tidak lengkap.',
                     'perlu_tindakan' => true,
                 ]),
@@ -719,7 +767,10 @@ class DemoDataSeeder extends Seeder
                 'auditee' => 'Operator ' . $lokasi,
                 'kasubag' => $this->users['kasubag']->name,
                 'observation_data' => json_encode([
-                    'ppe' => ['items' => [['label' => 'Kepala', 'value' => 'safe']]],
+                    'ppe' => ['items' => [
+                        ['label' => 'Tidak/Menggunakan Helmet', 'value' => 'safe'],
+                        ['label' => 'Tidak/Menggunakan Sarung tangan', 'value' => 'at_risk'],
+                    ]],
                     'position_of_people' => ['items' => [], 'lainnya' => 'Berdiri di bawah beban yang sedang diangkat'],
                     'aktivitas' => 'Pengangkatan drum dengan forklift',
                     'observasi_perilaku' => 'Demo: ' . $state . '. Pekerja melintas di bawah garpu forklift.',

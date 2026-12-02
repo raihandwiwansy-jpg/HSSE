@@ -93,7 +93,34 @@
             </tr>
         </table>
 
-        @php $od = $data->observation_data ?? []; @endphp
+        @php
+            $od = $data->observation_data ?? [];
+
+            // The categories this report was filled against. A report saved before
+            // that copy existed is drawn against today's categories.
+            $lists = !empty($od['_lists']) && is_array($od['_lists'])
+                ? $od['_lists']
+                : \App\Models\FormList::snapshot('safety_behavior');
+
+            // Data under a category that is in neither list stays on the print, titled by its key.
+            foreach ($od as $key => $value) {
+                if (strpos((string) $key, '_') !== 0 && !isset($lists[$key]) && is_array($value) && is_array($value['items'] ?? null)) {
+                    $lists[$key] = ['title' => str_replace('_', ' ', (string) $key), 'items' => []];
+                }
+            }
+
+            // What a category holds: label => 'safe' | 'at_risk'. Old rows may be plain strings, without an answer.
+            $storedAnswers = function ($cat) {
+                $answers = [];
+                foreach ((is_array($cat) && is_array($cat['items'] ?? null) ? $cat['items'] : []) as $stored) {
+                    $label = is_array($stored) ? ($stored['label'] ?? null) : $stored;
+                    if (is_string($label) && $label !== '' && !array_key_exists($label, $answers)) {
+                        $answers[$label] = is_array($stored) ? ($stored['value'] ?? null) : null;
+                    }
+                }
+                return $answers;
+            };
+        @endphp
 
         <!-- Main Grid Layout -->
         <table class="main-grid">
@@ -102,129 +129,31 @@
                 <td class="left-col">
                     <div class="checklist-title">Observation Checklist</div>
 
-                    <!-- A. PPE -->
-                    @php $cat = $od['ppe'] ?? null; $items = $cat['items'] ?? []; @endphp
-                    @if($cat)
-                    <div class="checklist-box">
-                        <div class="checklist-cat-title">A. PPE (Personal Protection Equipment)</div>
-                        @foreach(['Tidak/Menggunakan Safety Shoes','Tidak/Menggunakan Helmet','Tidak/Menggunakan Tali dagu','Tidak/Menggunakan Ear plug/ear muff','Tidak/Menggunakan Face Shield','Tidak/Menggunakan Safety Harness','Tidak/Menggunakan Masker Debu/Masker Gas','Tidak/Menggunakan Sarung tangan','Tidak/Menggunakan APD yg sudah dipersyaratkan'] as $item)
-                            @php $found = collect($items)->firstWhere('label', $item); @endphp
-                            <div class="checklist-item">
-                                <span class="checklist-label">&#8226; {{ $item }}</span>
-                                @if($found)
-                                    <span class="checklist-val {{ $found['value'] === 'safe' ? 'val-safe' : 'val-risk' }}">{{ $found['value'] === 'safe' ? 'Safe' : 'At-Risk' }}</span>
-                                @endif
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-                    @endif
-
-                    <!-- B. Position Of People -->
-                    @php $cat = $od['position_of_people'] ?? null; $items = $cat['items'] ?? []; @endphp
-                    @if($cat)
-                    <div class="checklist-box">
-                        <div class="checklist-cat-title">B. Position Of People (Posisi Kerja Orang)</div>
-                        @foreach(['Berada pada lokasi temperature/tegangan tinggi*','Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya*','Melakukan pekerjaan yg terlalu keras','Berada di antara/dalam objek yg tertutup/sumber bahaya*','Terlalu dekat dengan sumber api/bahaya'] as $item)
-                            @php $found = collect($items)->firstWhere('label', $item); @endphp
-                            <div class="checklist-item">
-                                <span class="checklist-label">&#8226; {{ $item }}</span>
-                                @if($found)
-                                    <span class="checklist-val {{ $found['value'] === 'safe' ? 'val-safe' : 'val-risk' }}">{{ $found['value'] === 'safe' ? 'Safe' : 'At-Risk' }}</span>
-                                @endif
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-                    @endif
-
-                    <!-- C. Tools and Equipment -->
-                    @php $cat = $od['tools_and_equipment'] ?? null; $items = $cat['items'] ?? []; @endphp
-                    @if($cat)
-                    <div class="checklist-box">
-                        <div class="checklist-cat-title">C. Tools and Equipment</div>
-                        @foreach(['Cara penggunaan alat kerja yg salah','Menggunakan Alat/peralatan yg salah','Tidak sesuai dengan prosedur yg berlaku','Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency'] as $item)
-                            @php $found = collect($items)->firstWhere('label', $item); @endphp
-                            <div class="checklist-item">
-                                <span class="checklist-label">&#8226; {{ $item }}</span>
-                                @if($found)
-                                    <span class="checklist-val {{ $found['value'] === 'safe' ? 'val-safe' : 'val-risk' }}">{{ $found['value'] === 'safe' ? 'Safe' : 'At-Risk' }}</span>
-                                @endif
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-                    @endif
-
-                    <!-- D. Housekeeping -->
-                    @php $cat = $od['housekeeping'] ?? null; $items = $cat['items'] ?? []; @endphp
-                    @if($cat)
-                    <div class="checklist-box">
-                        <div class="checklist-cat-title">D. Housekeeping</div>
-                        @foreach(['Sampah berserakan / Sampah dikumpulkan Rapi','Tidak /Banyak debu diarea kerja','Tidak melakukan sesuai dengan prosedur yg berlaku','Tidak perduli dengan kondisi housekeeping tempat kerja','Tidak/Tempat kerja berantakan dan kotor'] as $item)
-                            @php $found = collect($items)->firstWhere('label', $item); @endphp
-                            <div class="checklist-item">
-                                <span class="checklist-label">&#8226; {{ $item }}</span>
-                                @if($found)
-                                    <span class="checklist-val {{ $found['value'] === 'safe' ? 'val-safe' : 'val-risk' }}">{{ $found['value'] === 'safe' ? 'Safe' : 'At-Risk' }}</span>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-                    @endif
-
-                    <!-- E. Environment -->
-                    @php $cat = $od['environment'] ?? null; $items = $cat['items'] ?? []; @endphp
-                    @if($cat)
-                    <div class="checklist-box">
-                        <div class="checklist-cat-title">E. Environment</div>
-                        @foreach(['Tidak/Mencegah tumpahan kimia/limbah','Tidak/Melakukan pembersihan tumpahan','Tidak/ Menangani tumpahan'] as $item)
-                            @php $found = collect($items)->firstWhere('label', $item); @endphp
-                            <div class="checklist-item">
-                                <span class="checklist-label">&#8226; {{ $item }}</span>
-                                @if($found)
-                                    <span class="checklist-val {{ $found['value'] === 'safe' ? 'val-safe' : 'val-risk' }}">{{ $found['value'] === 'safe' ? 'Safe' : 'At-Risk' }}</span>
-                                @endif
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-                    @endif
-
-                    <!-- F. Nearmiss -->
-                    @php $cat = $od['nearmiss'] ?? null; $items = $cat['items'] ?? []; @endphp
-                    @if($cat)
-                    <div class="checklist-box">
-                        <div class="checklist-cat-title">F. Nearmiss (Hampir Celaka)</div>
-                        @foreach(['Hampir kena timpa benda lain','Hampir terjatuh ke dalam lubang terbuka','Hampir masuk kedalam mesin produksi'] as $item)
-                            @php $found = collect($items)->firstWhere('label', $item); @endphp
-                            <div class="checklist-item">
-                                <span class="checklist-label">&#8226; {{ $item }}</span>
-                                @if($found)
-                                    <span class="checklist-val {{ $found['value'] === 'safe' ? 'val-safe' : 'val-risk' }}">{{ $found['value'] === 'safe' ? 'Safe' : 'At-Risk' }}</span>
-                                @endif
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-                    @endif
-
-                    <!-- G. SWA -->
-                    @php $cat = $od['swa'] ?? null; $items = $cat['items'] ?? []; @endphp
-                    @if($cat)
-                    <div class="checklist-box">
-                        <div class="checklist-cat-title">G. SWA (Stop Work Authority)</div>
-                        @foreach(['Bekerja tidak mengunakan Prosedur','Membahayakan pekerja / mesin/Equipment','Terkena tumpahan bahan kimia'] as $item)
-                            @php $found = collect($items)->firstWhere('label', $item); @endphp
-                            <div class="checklist-item">
-                                <span class="checklist-label">&#8226; {{ $item }}</span>
-                                @if($found)
-                                    <span class="checklist-val {{ $found['value'] === 'safe' ? 'val-safe' : 'val-risk' }}">{{ $found['value'] === 'safe' ? 'Safe' : 'At-Risk' }}</span>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-                    @endif
+                    @foreach(array_keys($lists) as $index => $key)
+                        @php
+                            $list = is_array($lists[$key]) ? $lists[$key] : [];
+                            $listItems = is_array($list['items'] ?? null) ? $list['items'] : [];
+                            $cat = is_array($od[$key] ?? null) ? $od[$key] : null;
+                            $answers = $storedAnswers($cat);
+                            // Stored labels that are not in the list are printed after it
+                            $rows = array_merge($listItems, array_values(array_diff(array_map('strval', array_keys($answers)), $listItems)));
+                        @endphp
+                        @if($cat)
+                        <div class="checklist-box">
+                            <div class="checklist-cat-title">{{ chr(65 + $index) }}. {{ $list['title'] ?? $key }}</div>
+                            @foreach($rows as $item)
+                                @php $answer = $answers[$item] ?? null; @endphp
+                                <div class="checklist-item">
+                                    <span class="checklist-label">&#8226; {{ $item }}</span>
+                                    @if($answer)
+                                        <span class="checklist-val {{ $answer === 'safe' ? 'val-safe' : 'val-risk' }}">{{ $answer === 'safe' ? 'Safe' : 'At-Risk' }}</span>
+                                    @endif
+                                </div>
+                            @endforeach
+                            @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
+                        </div>
+                        @endif
+                    @endforeach
                 </td>
 
                 <!-- Right Column Report Details -->

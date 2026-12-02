@@ -85,7 +85,10 @@ class FormListTest extends TestCase
         $created = $this->postJson('/api/form-lists', [
             'form' => 'safety_patrol', 'title' => 'Kendaraan & Alat Berat', 'items' => ['Forklift tanpa sabuk pengaman', 'Melebihi batas kecepatan'],
         ])->assertCreated()->assertJsonPath('data.is_default', false)->json('data');
-        $this->assertSame('kendaraan_alat_berat', $created['key']);
+        // The key never lands on a field a report already has (observasi, extra, ...).
+        $this->assertSame('kat_kendaraan_alat_berat', $created['key']);
+        $this->assertSame('kat_extra', $this->postJson('/api/form-lists', ['form' => 'safety_patrol', 'title' => 'Extra', 'items' => ['x']])->json('data.key'));
+        FormList::where('key', 'kat_extra')->delete();
 
         // Permit forms have a fixed set of lists.
         $this->postJson('/api/form-lists', ['form' => 'gwp', 'title' => 'Baru', 'items' => ['x']])->assertStatus(422);

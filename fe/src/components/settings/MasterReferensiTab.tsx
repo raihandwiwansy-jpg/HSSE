@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { Wrench, AlertTriangle, Eye } from 'lucide-react';
 import MasterDataTable from '@/components/master-data/MasterDataTable';
-import MasterFieldsConfig from '@/components/master-data/MasterFieldsConfig';
 
 // Only the lists a form still reads. Departments come from InTes, locations and
 // APD have their own tabs, and the other lists were not used by any form.
@@ -15,24 +14,6 @@ const referensiTypes = [
 
 export default function MasterReferensiTab() {
   const [selectedType, setSelectedType] = useState<string | null>(null);
-  const [showFieldsConfig, setShowFieldsConfig] = useState(false);
-
-  if (showFieldsConfig) {
-    return (
-      <div className="space-y-6 animate-fade-in-up">
-        <div className="flex items-center gap-3">
-          <button onClick={() => setShowFieldsConfig(false)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19l-7-7 7-7M5 12h14"/></svg>
-          </button>
-          <div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Konfigurasi Field Permit</h3>
-            <p className="text-sm text-gray-500">Atur field yang muncul di setiap form permit</p>
-          </div>
-        </div>
-        <MasterFieldsConfig />
-      </div>
-    );
-  }
 
   if (selectedType) {
     const info = referensiTypes.find(t => t.key === selectedType);
@@ -54,13 +35,6 @@ export default function MasterReferensiTab() {
           <h3 className="text-lg font-bold text-gray-900 dark:text-white">Data Referensi</h3>
           <p className="text-sm text-gray-500 mt-0.5">Pilihan dropdown di form. Pengisi form juga bisa menambah pilihan langsung dari dropdown.</p>
         </div>
-        <button
-          onClick={() => setShowFieldsConfig(true)}
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium bg-gradient-to-r from-blue-600 to-violet-600 text-white rounded-xl hover:from-blue-500 hover:to-violet-500 transition-all shadow-sm shadow-blue-500/10"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-          Konfigurasi Field
-        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">

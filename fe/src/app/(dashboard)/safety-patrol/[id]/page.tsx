@@ -7,21 +7,16 @@ import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'react-toastify';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft, CheckCircle, Clock, FileText, MapPin, Calendar,
   User, ClipboardCheck, AlertTriangle, Eye, Trash2, Camera, Printer
 } from 'lucide-react';
 import WifiLoader from '@/components/ui/WifiLoader';
 import SafetyPatrolPrintView from '@/components/safety-patrol/SafetyPatrolPrintView';
-
-const CATEGORY_LABELS: Record<string, string> = {
-  reactions_of_people: 'Reactions of People',
-  ppe: 'PPE (Alat Pelindung Diri)',
-  position_of_people: 'Position of People',
-  tools_and_equipment: 'Tools and Equipment',
-  procedure_housekeeping: 'Procedure and Housekeeping',
-};
+import ExtraFieldsView from '@/components/forms/ExtraFieldsView';
+import { useFormLists, formCategories, categoryHeading, snapshotOf, fieldSnapshotOf } from '@/lib/formLists';
+import { type Observation, checklistNotice, storedItems, storedLabelsOf } from '@/components/forms/safetyChecklist';
 
 export default function SafetyPatrolDetailPage() {
   const params = useParams();
@@ -38,6 +33,16 @@ export default function SafetyPatrolDetailPage() {
     queryFn: () => getSafetyPatrolById(Number(params.id)),
   });
   const p: SafetyPatrol | undefined = pData?.data?.data;
+
+  // The report's own copy of the categories wins. Only a report saved before
+  // the copy existed needs today's categories.
+  const observation = p?.observation_data as Observation;
+  const { lists, loading: listsLoading, failed: listsFailed } = useFormLists(p && !snapshotOf(observation) ? 'safety_patrol' : null);
+  const categories = useMemo(
+    () => formCategories(lists, observation, storedLabelsOf(observation), false),
+    [lists, observation],
+  );
+  const listNotice = checklistNotice({ loading: listsLoading, failed: listsFailed });
 
   const reviewMut = useMutation({
     mutationFn: ({ id, c, action }: { id: number; c?: string, action: 'approve' | 'reject' }) => reviewSafetyPatrol(id, c, action),
@@ -143,24 +148,31 @@ export default function SafetyPatrolDetailPage() {
         </DetailCard>
       </div>
 
+      {/* Extra fields the report was filled with */}
+      <ExtraFieldsView fields={fieldSnapshotOf(od)} values={od.extra} />
+
       {/* Observation Checklist Results */}
-      {od && Object.keys(CATEGORY_LABELS).some(k => od[k]) && (
+      {categories.some(category => od[category.key]) && (
         <DetailCard title="Hasil Observasi" icon={<Eye size={14} className="text-blue-500" />}>
+          {listNotice ? (
+            <p className={`text-xs italic ${listsFailed ? 'text-red-500' : 'text-gray-400'}`}>{listNotice}</p>
+          ) : (
           <div className="space-y-4">
-            {Object.entries(CATEGORY_LABELS).map(([key, label]) => {
-              const cat = od[key];
+            {categories.map((category, index) => {
+              const cat = od[category.key];
               if (!cat) return null;
-              const items = cat.items || [];
+              // Only what the report stores as ticked is listed here
+              const items = storedItems(od, category.key).filter(item => item.checked !== false);
               const lainnya = cat.lainnya;
               return (
-                <div key={key} className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 border border-gray-100 dark:border-gray-600/50">
-                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">{label}</p>
+                <div key={category.key} className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 border border-gray-100 dark:border-gray-600/50">
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-2">{categoryHeading(index, category.title)}</p>
                   {items.length > 0 && (
                     <ul className="space-y-1">
-                      {items.map((item: any, i: number) => (
+                      {items.map((item, i) => (
                         <li key={i} className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
                           <span className="w-1.5 h-1.5 rounded-full bg-red-500 flex-shrink-0" />
-                          {item.label || item}
+                          {item.label}
                         </li>
                       ))}
                     </ul>
@@ -171,6 +183,7 @@ export default function SafetyPatrolDetailPage() {
               );
             })}
           </div>
+          )}
         </DetailCard>
       )}
 

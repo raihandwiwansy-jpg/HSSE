@@ -1,6 +1,9 @@
 'use client';
 
 import { SafetyBehavior } from '@/types';
+import ExtraFieldsView from '@/components/forms/ExtraFieldsView';
+import { useFormLists, formCategories, categoryHeading, snapshotOf, fieldSnapshotOf, type FormCategory } from '@/lib/formLists';
+import { checklistNotice, storedItems, storedLabelsOf } from '@/components/forms/safetyChecklist';
 
 interface SafetyBehaviorPrintViewProps {
   data: SafetyBehavior;
@@ -41,27 +44,29 @@ const S = {
 };
 
 export default function SafetyBehaviorPrintView({ data }: SafetyBehaviorPrintViewProps) {
-  const od = data.observation_data || {};
+  const od = (data.observation_data || {}) as Record<string, any>;
 
-  const renderChecklist = (
-    title: string,
-    items: string[],
-    catKey: keyof typeof od
-  ) => {
-    const cat = od[catKey] as any;
+  // The report's own copy of the categories wins. Only a report saved before
+  // the copy existed is printed against today's categories.
+  const { lists, loading, failed } = useFormLists(snapshotOf(od) ? null : 'safety_behavior');
+  const categories = formCategories(lists, od, storedLabelsOf(od), false);
+  const listNotice = checklistNotice({ loading, failed });
+
+  const renderChecklist = (category: FormCategory, index: number) => {
+    const cat = od[category.key];
     if (!cat) return null;
-    const activeItems = cat.items || [];
+    const activeItems = storedItems(od, category.key);
     const lainnya = cat.lainnya;
 
     return (
-      <div style={S.checklistBox}>
-        <div style={S.checklistCatTitle}>{title}</div>
-        {items.map((item, idx) => {
-          const found = activeItems.find((ai: any) => ai.label === item);
+      <div key={category.key} style={S.checklistBox}>
+        <div style={S.checklistCatTitle}>{categoryHeading(index, category.title)}</div>
+        {category.items.map((item, idx) => {
+          const found = activeItems.find(ai => ai.label === item);
           return (
             <div key={idx} style={S.checklistItem}>
               <span style={S.checklistLabel}>&#8226; {item}</span>
-              {found && (
+              {found?.value && (
                 <span style={{ 
                   ...S.checklistVal, 
                   ...(found.value === 'safe' ? S.valSafe : S.valRisk) 
@@ -171,86 +176,9 @@ export default function SafetyBehaviorPrintView({ data }: SafetyBehaviorPrintVie
             <td style={S.leftCol}>
               <div style={S.checklistTitle}>Observation Checklist</div>
 
-              {renderChecklist(
-                'A. PPE (Personal Protection Equipment)',
-                [
-                  'Tidak/Menggunakan Safety Shoes',
-                  'Tidak/Menggunakan Helmet',
-                  'Tidak/Menggunakan Tali dagu',
-                  'Tidak/Menggunakan Ear plug/ear muff',
-                  'Tidak/Menggunakan Face Shield',
-                  'Tidak/Menggunakan Safety Harness',
-                  'Tidak/Menggunakan Masker Debu/Masker Gas',
-                  'Tidak/Menggunakan Sarung tangan',
-                  'Tidak/Menggunakan APD yg sudah dipersyaratkan'
-                ],
-                'ppe'
-              )}
-
-              {renderChecklist(
-                'B. Position Of People (Posisi Kerja Orang)',
-                [
-                  'Berada pada lokasi temperature/tegangan tinggi*',
-                  'Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya*',
-                  'Melakukan pekerjaan yg terlalu keras',
-                  'Berada di antara/dalam objek yg tertutup/sumber bahaya*',
-                  'Terlalu dekat dengan sumber api/bahaya'
-                ],
-                'position_of_people'
-              )}
-
-              {renderChecklist(
-                'C. Tools and Equipment',
-                [
-                  'Cara penggunaan alat kerja yg salah',
-                  'Menggunakan Alat/peralatan yg salah',
-                  'Tidak sesuai dengan prosedur yg berlaku',
-                  'Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency'
-                ],
-                'tools_and_equipment'
-              )}
-
-              {renderChecklist(
-                'D. Housekeeping',
-                [
-                  'Sampah berserakan / Sampah dikumpulkan Rapi',
-                  'Tidak /Banyak debu diarea kerja',
-                  'Tidak melakukan sesuai dengan prosedur yg berlaku',
-                  'Tidak perduli dengan kondisi housekeeping tempat kerja',
-                  'Tidak/Tempat kerja berantakan dan kotor'
-                ],
-                'housekeeping'
-              )}
-
-              {renderChecklist(
-                'E. Environment',
-                [
-                  'Tidak/Mencegah tumpahan kimia/limbah',
-                  'Tidak/Melakukan pembersihan tumpahan',
-                  'Tidak/ Menangani tumpahan'
-                ],
-                'environment'
-              )}
-
-              {renderChecklist(
-                'F. Nearmiss (Hampir Celaka)',
-                [
-                  'Hampir kena timpa benda lain',
-                  'Hampir terjatuh ke dalam lubang terbuka',
-                  'Hampir masuk kedalam mesin produksi'
-                ],
-                'nearmiss'
-              )}
-
-              {renderChecklist(
-                'G. SWA (Stop Work Authority)',
-                [
-                  'Bekerja tidak mengunakan Prosedur',
-                  'Membahayakan pekerja / mesin/Equipment',
-                  'Terkena tumpahan bahan kimia'
-                ],
-                'swa'
-              )}
+              {listNotice
+                ? <div style={{ ...S.checklistBox, fontStyle: 'italic', color: '#555' }}>{listNotice}</div>
+                : categories.map(renderChecklist)}
             </td>
 
             {/* Right side: Observation Report */}
@@ -321,6 +249,9 @@ export default function SafetyBehaviorPrintView({ data }: SafetyBehaviorPrintVie
                   </>
                 )}
               </div>
+
+              {/* Extra fields the report was filled with */}
+              <ExtraFieldsView fields={fieldSnapshotOf(od)} values={od.extra} variant="print" />
 
               {/* Signatures Table */}
               <table style={S.signTbl}>

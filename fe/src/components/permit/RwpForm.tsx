@@ -6,27 +6,10 @@ import Select from '@/components/ui/Select';
 import MasterSelect from '@/components/ui/MasterSelect';
 import DynamicFields from './DynamicFields';
 import PermitApprovalTable from './PermitApprovalTable';
+import { usePermitFormAccess } from './PermitFormContext';
+import { usePermitLists } from './usePermitList';
 
 interface RwpFormProps { data: Record<string,unknown>; onChange: (d: Record<string,unknown>)=>void; }
-
-const CHECKLIST_ITEMS = ['Plot Layout Lokasi Radiografi','Peralatan Listrik/Intrinsik Aman','Entri Kendaraan/Penggunaan Mesin','Pekerjaan Pada Peralatan Bertegangan','Penggunaan Alat Listrik/Pneumatik/Buffing','Lainnya'];
-
-const BAHAYA_RADIASI = [
-  'Radiasi','Material Beracun','Paparan Bahan Kimia','Bahaya Listrik',
-  'Udara Berbahaya/Beracun','Kontak dengan Panas/Dingin','Pandangan Terbatas',
-  'Penyimpanan Energi/Area Bertekanan','Bahan Piroforik','Kemudahan Akses',
-  'Pergerakan Mesin','Jalan Keluar/Masuk','Material Terperangkap',
-  'Ventilasi Buruk','Ruang Terbatas','Terpeleset/Tersandung','Potensi Terjatuh',
-  'Api/Percikan','Hilang Kesadaran','Kebisingan','Lainnya'
-];
-
-const PENCEGAHAN = [
-  'Pemberitahuan ke Grup Lain','Pemberitahuan CCR & TL/ATL','Penggunaan Scaffolding',
-  'Life Line','Penerangan Tambahan','Safety Harness','Sarung Tangan Kulit',
-  'Proteksi Pendengaran','Ruang Terbatas','Permit Masuk','Klip Beracun'
-];
-
-const PPE_RWP = ['Goggles/Face Shield','Disposable Coverall','Survey Badge','Survey Meter','Dosimeter','Lainnya'];
 
 const Sec = ({title,children}:{title:string;children:React.ReactNode}) => (
   <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-3 sm:p-4 space-y-3 border border-gray-200 dark:border-gray-700">
@@ -51,7 +34,20 @@ export default function RwpForm({ data, onChange }: RwpFormProps) {
 
   const bahaya = (data.bahaya_radiasi as string[])||[];
   const pencegahan = (data.pencegahan_radiasi as string[])||[];
+  const checklist = (data.checklist_rwp as string[])||[];
   const ppe = (data.ppe_rwp as string[])||[];
+
+  // The checklists come from the database (Master Data > Kustomisasi Form).
+  const { mode } = usePermitFormAccess();
+  const lists = usePermitLists('rwp', data, mode === 'fill');
+  const checklistItems = lists.items('checklist', checklist);
+  const bahayaItems = lists.items('bahaya_radiasi', bahaya);
+  const pencegahanItems = lists.items('pencegahan', pencegahan);
+  const ppeItems = lists.items('ppe', ppe);
+  const note = (key: string) => {
+    const text = lists.note(key);
+    return text ? <p className="text-xs text-gray-500 dark:text-gray-400">{text}</p> : null;
+  };
 
   return (
     <div className="space-y-4">
@@ -88,7 +84,7 @@ export default function RwpForm({ data, onChange }: RwpFormProps) {
         </div>
         <div className="space-y-1.5"><label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Detail Gambaran Pekerjaan *</label><textarea className="hse-input min-h-[70px] text-sm" value={(data.detail_pekerjaan_rwp as string)||''} onChange={e=>u('detail_pekerjaan_rwp',e.target.value)} placeholder="Jelaskan pekerjaan radiografi..." /></div>
         <div className="flex flex-wrap gap-3 mt-2">
-          {CHECKLIST_ITEMS.map(it=>(<label key={it} className="flex items-start gap-2 cursor-pointer p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"><input type="checkbox" checked={(data.checklist_rwp as string[]||[]).includes(it)} onChange={()=>{const c=(data.checklist_rwp as string[])||[];u('checklist_rwp',c.includes(it)?c.filter(x=>x!==it):[...c,it]);}} className="mt-0.5 rounded text-blue-500"/><span className="text-xs text-gray-700 dark:text-gray-300">{it}</span></label>))}
+          {note('checklist') ?? checklistItems.map(it=>(<label key={it} className="flex items-start gap-2 cursor-pointer p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"><input type="checkbox" checked={checklist.includes(it)} onChange={()=>{u('checklist_rwp',checklist.includes(it)?checklist.filter(x=>x!==it):[...checklist,it]);}} className="mt-0.5 rounded text-blue-500"/><span className="text-xs text-gray-700 dark:text-gray-300">{it}</span></label>))}
         </div>
         <div className="space-y-1.5"><label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Copy Sertifikat BATAN; Izin, Transportasi, Operasi Manifes Limbah</label><textarea className="hse-input min-h-[50px] text-sm" value={(data.sertifikat_batan as string)||''} onChange={e=>u('sertifikat_batan',e.target.value)} placeholder="Keterangan sertifikat..." /></div>
         <div className="space-y-2">
@@ -109,13 +105,13 @@ export default function RwpForm({ data, onChange }: RwpFormProps) {
         <div className="space-y-2">
           <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Identifikasi Potensi Bahaya:</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {BAHAYA_RADIASI.map(it=>(<label key={it} className="flex items-start gap-2 cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"><input type="checkbox" checked={bahaya.includes(it)} onChange={()=>{const n=bahaya.includes(it)?bahaya.filter(x=>x!==it):[...bahaya,it];u('bahaya_radiasi',n);}} className="mt-0.5 rounded text-blue-500"/><span className="text-xs text-gray-700 dark:text-gray-300">{it}</span></label>))}
+            {note('bahaya_radiasi') ?? bahayaItems.map(it=>(<label key={it} className="flex items-start gap-2 cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"><input type="checkbox" checked={bahaya.includes(it)} onChange={()=>{const n=bahaya.includes(it)?bahaya.filter(x=>x!==it):[...bahaya,it];u('bahaya_radiasi',n);}} className="mt-0.5 rounded text-blue-500"/><span className="text-xs text-gray-700 dark:text-gray-300">{it}</span></label>))}
           </div>
         </div>
         <div className="space-y-2">
           <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">Identifikasi Pencegahan yang Diperlukan:</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {PENCEGAHAN.map(it=>(<label key={it} className="flex items-start gap-2 cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"><input type="checkbox" checked={pencegahan.includes(it)} onChange={()=>{const n=pencegahan.includes(it)?pencegahan.filter(x=>x!==it):[...pencegahan,it];u('pencegahan_radiasi',n);}} className="mt-0.5 rounded text-blue-500"/><span className="text-xs text-gray-700 dark:text-gray-300">{it}</span></label>))}
+            {note('pencegahan') ?? pencegahanItems.map(it=>(<label key={it} className="flex items-start gap-2 cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"><input type="checkbox" checked={pencegahan.includes(it)} onChange={()=>{const n=pencegahan.includes(it)?pencegahan.filter(x=>x!==it):[...pencegahan,it];u('pencegahan_radiasi',n);}} className="mt-0.5 rounded text-blue-500"/><span className="text-xs text-gray-700 dark:text-gray-300">{it}</span></label>))}
           </div>
         </div>
         <div className="space-y-2">
@@ -145,7 +141,7 @@ export default function RwpForm({ data, onChange }: RwpFormProps) {
         <div className="space-y-2">
           <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">PPE (Personal Protective Equipment):</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-            {PPE_RWP.map(it=>(<label key={it} className="flex items-start gap-2 cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"><input type="checkbox" checked={ppe.includes(it)} onChange={()=>{const n=ppe.includes(it)?ppe.filter(x=>x!==it):[...ppe,it];u('ppe_rwp',n);}} className="mt-0.5 rounded text-blue-500"/><span className="text-xs text-gray-700 dark:text-gray-300">{it}</span></label>))}
+            {note('ppe') ?? ppeItems.map(it=>(<label key={it} className="flex items-start gap-2 cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"><input type="checkbox" checked={ppe.includes(it)} onChange={()=>{const n=ppe.includes(it)?ppe.filter(x=>x!==it):[...ppe,it];u('ppe_rwp',n);}} className="mt-0.5 rounded text-blue-500"/><span className="text-xs text-gray-700 dark:text-gray-300">{it}</span></label>))}
           </div>
         </div>
       </Sec>

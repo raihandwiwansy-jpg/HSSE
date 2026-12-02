@@ -5,23 +5,11 @@ import Input from '@/components/ui/Input';
 import MasterSelect from '@/components/ui/MasterSelect';
 import DynamicFields from './DynamicFields';
 import PermitApprovalTable from './PermitApprovalTable';
+import { usePermitFormAccess } from './PermitFormContext';
+import { usePermitLists } from './usePermitList';
 
 interface EwpFormProps { data: Record<string,unknown>; onChange: (d: Record<string,unknown>)=>void; }
 
-const BAHAYA_ITEMS = [
-  'Power Cables',
-  'Proses Piping',
-  'Communication Cable',
-  'Flooding/Banjir',
-  'Cave-in Potential/Potensi Terjebak',
-  'Bahan Mudah Terbakar/Beracun',
-  'Vehicular Traffic/Lalu Lintas Kendaraan',
-  'Noise/Kebisingan',
-  'Pengrusakan Alat/Pondasi',
-  'Sewer/Drainage Pipe Work',
-  'Efek Getaran Akibat Penggalian',
-  'Terlampir Plot Plan Lokasi Pekerjaan',
-];
 const KEWASPADAAN = [
   {k:'mencegah_tertimbun',l:'Mencegah agar Orang Tidak Tertimbun',ops:['Shoring/Landai','Trench Shield/Penahan','Sloping/Lereng','Benching/lereng bertingkat']},
   {k:'penahan_banjir',l:'Pasang penahan banjir',ops:['Ya','Tidak','N/A','Lainnya']},
@@ -55,6 +43,12 @@ export default function EwpForm({ data, onChange }: EwpFormProps) {
   }, []);
 
   const bahaya = (data.bahaya_ewp as string[])||[];
+
+  // The bahaya items come from the database (Master Data > Kustomisasi Form).
+  const { mode } = usePermitFormAccess();
+  const lists = usePermitLists('ewp', data, mode === 'fill');
+  const bahayaItems = lists.items('bahaya', bahaya);
+  const bahayaNote = lists.note('bahaya');
 
   return (
     <div className="space-y-4">
@@ -197,7 +191,7 @@ export default function EwpForm({ data, onChange }: EwpFormProps) {
 
       <Sec title="SECTION C: Bahaya-Bahaya Terkait">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {BAHAYA_ITEMS.map(it=>(
+          {bahayaNote ? <p className="text-xs text-gray-500 dark:text-gray-400">{bahayaNote}</p> : bahayaItems.map(it=>(
             <label key={it} className="flex items-start gap-2 cursor-pointer p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50">
               <input type="checkbox" checked={bahaya.includes(it)} onChange={()=>{
                 const n=bahaya.includes(it)?bahaya.filter(x=>x!==it):[...bahaya,it];

@@ -14,7 +14,8 @@ import { useAuth } from '@/hooks/useAuth';
 import Button from '@/components/ui/Button';
 import Checkbox from '@/components/ui/Checkbox';
 import PermitCompletionForm from './PermitCompletionForm';
-import { HSE_CHECKLISTS, PERMIT_TYPES, SPECIAL_PERMITS } from './hseChecklists';
+import { PERMIT_TYPES, SPECIAL_PERMITS } from './hseChecklists';
+import { useFormLists } from '@/lib/formLists';
 
 interface Props {
   /** The GWP (root) of the package, as returned by the API with `abilities`. */
@@ -227,22 +228,40 @@ function HseVerify({ permit, run, busy }: { permit: Permit; run: Run; busy: bool
   const [required, setRequired] = useState<PermitJenis[]>(permit.required_permits || []);
   const [changeRequired, setChangeRequired] = useState(false);
 
+  // What HSE confirms per permit type comes from the database: the GWP's own
+  // section C (gwp.checklist_hse), and one hse_verification list per special permit.
+  const gwpLists = useFormLists(jenisList.includes('gwp') ? 'gwp' : null);
+  const verificationLists = useFormLists(jenisList.some((jenis) => jenis !== 'gwp') ? 'hse_verification' : null);
+  const listsLoading = gwpLists.loading || verificationLists.loading;
+  // A failed refetch keeps the lists read earlier; only a read that left nothing blocks the panel.
+  const listsFailed = [gwpLists, verificationLists].some((query) => query.failed && query.lists.length === 0);
+  const sections = jenisList.map((jenis) => {
+    const list = jenis === 'gwp' ? gwpLists.byKey.checklist_hse : verificationLists.byKey[jenis];
+    const short = PERMIT_TYPES[jenis]?.short || jenis.toUpperCase();
+    return { jenis, title: list ? `${short}: ${list.title}` : short, items: list?.items ?? [] };
+  });
+
   const toggle = (jenis: string, item: string) => setChecked((prev) => {
     const list = prev[jenis] || [];
     return { ...prev, [jenis]: list.includes(item) ? list.filter((i) => i !== item) : [...list, item] };
   });
-  const allChecked = jenisList.every((jenis) => (checked[jenis] || []).length === HSE_CHECKLISTS[jenis].items.length);
+  // The server checks the same thing and answers 422 with what is missing.
+  const allChecked = sections.every(({ jenis, items }) => items.every((item) => (checked[jenis] || []).includes(item)));
+  const listsReady = !listsLoading && !listsFailed;
 
   return (
     <Shell title="Verifikasi form dan beri izin" hint="Buka tiap dokumen di daftar Dokumen Izin untuk memeriksa isian pemohon dan melengkapi bagian HSSE. Semua butir di bawah harus terpenuhi sebelum menyetujui.">
       <div className="bg-white dark:bg-gray-900 rounded-xl p-4 border border-gray-200 dark:border-gray-700 space-y-4">
-        {jenisList.map((jenis) => (
+        {listsLoading && <p className="text-xs text-gray-500 dark:text-gray-400">Memuat daftar...</p>}
+        {!listsLoading && listsFailed && <p className="text-xs text-red-600 dark:text-red-400">Daftar verifikasi tidak dapat dimuat. Muat ulang halaman.</p>}
+        {listsReady && sections.map(({ jenis, title, items }) => (
           <div key={jenis} className="space-y-2">
-            <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">{HSE_CHECKLISTS[jenis].title}</p>
+            <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">{title}</p>
             <div className="space-y-1.5">
-              {HSE_CHECKLISTS[jenis].items.map((item) => (
+              {items.map((item) => (
                 <Checkbox key={item} checked={(checked[jenis] || []).includes(item)} onChange={() => toggle(jenis, item)} label={item} size="md" />
               ))}
+              {items.length === 0 && <p className="text-xs text-gray-500 dark:text-gray-400">Tidak ada butir verifikasi untuk izin ini.</p>}
             </div>
           </div>
         ))}
@@ -259,8 +278,12 @@ function HseVerify({ permit, run, busy }: { permit: Permit; run: Run; busy: bool
 
       <DecisionForm
         busy={busy}
-        canApprove={allChecked}
-        approveBlockedMessage="Centang semua butir verifikasi HSSE lebih dulu"
+        canApprove={listsReady && allChecked}
+        approveBlockedMessage={
+          listsLoading ? 'Daftar verifikasi masih dimuat'
+            : listsFailed ? 'Daftar verifikasi tidak dapat dimuat. Muat ulang halaman.'
+              : 'Centang semua butir verifikasi HSSE lebih dulu'
+        }
         onDecide={(decision, catatan) => run(() => hseVerifyPermit(permit.id, {
           decision,
           catatan,

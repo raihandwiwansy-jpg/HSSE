@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\AccountRequest;
 use App\Models\Apd;
+use App\Models\FormList;
 use App\Models\Location;
 use App\Models\MasterBahaya;
+use App\Models\MasterPermitField;
 use App\Models\MasterPersonil;
 use App\Models\Permit;
 use App\Models\SafetyInduction;
@@ -264,6 +266,39 @@ class DemoDataSeederTest extends TestCase
         $this->postJson('/api/account-requests/status', ['request_number' => $declined->request_number, 'email' => $declined->email])
             ->assertOk()->assertJsonPath('data.status', 'rejected')->assertJsonPath('data.alasan_tolak', $declined->alasan_tolak);
         $this->assertNotEmpty($declined->alasan_tolak);
+    }
+
+    public function test_it_shows_a_customised_form()
+    {
+        $this->seed(DemoDataSeeder::class);
+
+        // Safety Patrol has the five shipped categories and the one the demo adds.
+        $categories = FormList::ofForm('safety_patrol')->get();
+        $this->assertCount(6, $categories);
+        $this->assertFalse($categories->last()->is_default);
+
+        // The demo reports were filled against all six, and answer the extra field.
+        $report = SafetyPatrol::first()->observation_data;
+        $this->assertCount(6, $report['_lists']);
+        $this->assertSame(DemoDataSeeder::MASTER_PREFIX . 'Kondisi cuaca', $report['_fields'][0]['label']);
+        $this->assertContains($report['extra'][DemoDataSeeder::DEMO_FIELD], ['Cerah', 'Berawan', 'Hujan']);
+
+        // Every label the demo ticks is an item of the list it sits under.
+        foreach ([SafetyPatrol::class, SafetyBehavior::class] as $model) {
+            foreach ($model::all() as $row) {
+                $data = $row->observation_data;
+                foreach ($data['_lists'] as $key => $list) {
+                    foreach ($data[$key]['items'] ?? [] as $item) {
+                        $this->assertContains($item['label'], $list['items'], "{$model} {$key}");
+                    }
+                }
+            }
+        }
+
+        // Removing the demo leaves the shipped lists, and nothing of the demo's.
+        $this->seed(DemoDataPurgeSeeder::class);
+        $this->assertSame(39, FormList::count());
+        $this->assertSame(0, MasterPermitField::count());
     }
 
     public function test_it_can_be_run_again_and_removed()

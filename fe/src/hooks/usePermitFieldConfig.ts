@@ -1,50 +1,47 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { masterFieldApi } from '@/lib/api/masterData';
 
+/** An extra field admin HSE added to a form (Master Data > Kustomisasi Form). */
 export interface FieldConfig {
   id: number;
+  /** The form the field belongs to: gwp, hwp, ..., safety_patrol, safety_behavior. */
   permit_type: string;
   field_name: string;
   field_label: string;
+  /** text, textarea, number, date, checkbox, dropdown, radio */
   field_type: string;
+  /** A master list the choices come from (dropdown), or null. */
   source_master: string | null;
+  /** The field's own choices (dropdown or radio), when it does not read a master list. */
+  options?: string[] | null;
   is_required: boolean;
   is_locked: boolean;
+  is_active?: boolean;
   urutan: number;
 }
 
-const cache = new Map<string, FieldConfig[] | null>();
+export const fieldConfigKey = (form: string | null) => ['form-fields', form];
 
+/** The active extra fields of one form, in order. */
 export function usePermitFieldConfig(permitType: string | null) {
-  const [configs, setConfigs] = useState<FieldConfig[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { data, isLoading } = useQuery({
+    queryKey: fieldConfigKey(permitType),
+    queryFn: async (): Promise<FieldConfig[]> => (await masterFieldApi.getAll(permitType as string)).data || [],
+    enabled: Boolean(permitType),
+    staleTime: 5 * 60 * 1000,
+  });
 
-  useEffect(() => {
-    if (!permitType) { setConfigs([]); return; }
-    if (cache.has(permitType)) {
-      const cached = cache.get(permitType);
-      setConfigs(cached || []);
-      return;
-    }
+  const configs = (data ?? []).filter((field) => field.is_active !== false);
+  const getField = (fieldName: string): FieldConfig | undefined => configs.find((c) => c.field_name === fieldName);
 
-    setLoading(true);
-    masterFieldApi.getAll(permitType).then((res) => {
-      const items = res.data || [];
-      cache.set(permitType, items);
-      setConfigs(items);
-    }).catch(() => {
-      cache.set(permitType, null);
-    }).finally(() => setLoading(false));
-  }, [permitType]);
-
-  const getField = (fieldName: string): FieldConfig | undefined =>
-    configs.find((c) => c.field_name === fieldName);
-
-  const isLocked = (fieldName: string) => getField(fieldName)?.is_locked ?? false;
-  const isRequired = (fieldName: string) => getField(fieldName)?.is_required ?? false;
-  const getSourceMaster = (fieldName: string) => getField(fieldName)?.source_master ?? null;
-
-  return { configs, loading, getField, isLocked, isRequired, getSourceMaster };
+  return {
+    configs,
+    loading: Boolean(permitType) && isLoading,
+    getField,
+    isLocked: (fieldName: string) => getField(fieldName)?.is_locked ?? false,
+    isRequired: (fieldName: string) => getField(fieldName)?.is_required ?? false,
+    getSourceMaster: (fieldName: string) => getField(fieldName)?.source_master ?? null,
+  };
 }

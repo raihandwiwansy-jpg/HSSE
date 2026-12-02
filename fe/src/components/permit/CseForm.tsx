@@ -7,6 +7,8 @@ import Button from '@/components/ui/Button';
 import MasterSelect from '@/components/ui/MasterSelect';
 import DynamicFields from './DynamicFields';
 import PermitApprovalTable from './PermitApprovalTable';
+import { usePermitFormAccess } from './PermitFormContext';
+import { answeredLabels, cseInisial, usePermitLists } from './usePermitList';
 
 interface CseFormProps { data: Record<string, unknown>; onChange: (d: Record<string, unknown>) => void; }
 
@@ -45,6 +47,18 @@ export default function CseForm({ data, onChange }: CseFormProps) {
   const toggleChecklist = (item: string) => {
     const n = checklist.includes(item) ? checklist.filter(x => x !== item) : [...checklist, item];
     u('checklist_persyaratan', n);
+  };
+
+  // The persyaratan rows come from the database (Master Data > Kustomisasi Form).
+  const { mode } = usePermitFormAccess();
+  const lists = usePermitLists('cse', data, mode === 'fill');
+  const persyaratanItems = lists.items('persyaratan', [...checklist, ...answeredLabels(data, 'checklist_inisial')]);
+  const persyaratanNote = lists.note('persyaratan');
+  // Initials are stored by label in one object. Every row drawn is written, so a
+  // document that still has the old per-row keys no longer depends on the row order.
+  const setInisial = (item: string, value: string) => {
+    const n = Object.fromEntries(persyaratanItems.map((label, idx) => [label, cseInisial(data, label, idx)]));
+    u('checklist_inisial', { ...n, [item]: value });
   };
 
   return (
@@ -226,17 +240,11 @@ export default function CseForm({ data, onChange }: CseFormProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {[
-                    'Semua ketentuan dan persyaratan sesuai Izin Kerja terkait',
-                    'Pengawasan Area Masuk',
-                    'Alat PPE dan/atau pakaian khusus',
-                    'Alat pelindung pernapasan',
-                    'Tanda larangan sebagai barikade area kerja',
-                    'Rencana penyelamatan telah disiapkan',
-                    'Pencahayaan, Ventilasi',
-                    'Isolasi/Peralatan pengaman (LOTO)',
-                    'Lainnya',
-                  ].map((item, idx) => (
+                  {persyaratanNote ? (
+                    <tr>
+                      <td colSpan={4} className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-500 dark:text-gray-400">{persyaratanNote}</td>
+                    </tr>
+                  ) : persyaratanItems.map((item, idx) => (
                     <tr key={idx}>
                       <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center text-gray-700 dark:text-gray-300">{idx + 1}</td>
                       <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{item}</td>
@@ -246,7 +254,7 @@ export default function CseForm({ data, onChange }: CseFormProps) {
                         </label>
                       </td>
                       <td className="border border-gray-300 dark:border-gray-600 px-1 py-0.5">
-                        <input className="hse-input text-[11px] py-0.5" value={(data[`checklist_inisial_${idx}`] as string)||''} onChange={e=>u(`checklist_inisial_${idx}`,e.target.value)} />
+                        <input className="hse-input text-[11px] py-0.5" value={cseInisial(data, item, idx)} onChange={e=>setInisial(item,e.target.value)} />
                       </td>
                     </tr>
                   ))}
@@ -365,7 +373,7 @@ export default function CseForm({ data, onChange }: CseFormProps) {
             'instrumen_gas','tanggal_kalibrasi','kondisi_sebelumnya',
             'hasil_pengujian_gas',
             'peningkatan_frekuensi','pengujian_kontinyu','daftar_orang',
-            'checklist_persyaratan',
+            'checklist_persyaratan','checklist_inisial',
             'pengesahan_tgl_pemohon','pengesahan_nama_pemohon','pengesahan_paraf_pemohon',
             'pengesahan_tgl_pemilik','pengesahan_nama_pemilik','pengesahan_paraf_pemilik',
             'pengesahan_tgl_pemberi','pengesahan_nama_pemberi','pengesahan_paraf_pemberi',

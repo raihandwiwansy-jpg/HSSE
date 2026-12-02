@@ -5,41 +5,30 @@ import MasterSelect from '@/components/ui/MasterSelect';
 import DynamicFields from './DynamicFields';
 import PermitApprovalTable from './PermitApprovalTable';
 import { usePermitFormAccess } from './PermitFormContext';
+import { usePermitLists } from './usePermitList';
 
 interface GwpFormProps {
   data: Record<string, unknown>;
   onChange: (data: Record<string, unknown>) => void;
 }
 
-const CHECKLIST_PEMOHON = [
-  'Peralatan telah dipisahkan/di kosongkan/dibersihkan dari bekas bahan mudah terbakar/gas',
-  'Peralatan telah dipasang label/memutus aliran listrik/mengunci dengan LOTO',
-  'Penutup main hole dan saluran pembuangan telah tertutup',
-  'Petugas operasi telah menggunakan/melengkapi APD yang diperlukan',
-  'Perlakuan lain yang dilakukan, sebutkan',
-];
+// The PPE names come from the gwp.ppe list; a name that is not here gets the default icon.
+const PPE_ICONS: Record<string, string> = {
+  'Helmet': '🪖',
+  'Safety shoes': '👢',
+  'Seragam kerja': '👔',
+  'Masker': '😷',
+  'Safety Harness': '🦺',
+  'Goggle': '🥽',
+  'Sarung tangan': '🧤',
+  'Safety Boots': '🥾',
+  'Ear plug': '🔇',
+  'Ear Muff': '🎧',
+};
+const PPE_DEFAULT_ICON = '🛡️';
 
-export const CHECKLIST_HSE = [
-  'Daerah kerja telah diperiksa dari kebocoran atau bahaya lain dan telah dipasang tanda-tanda yang benar termasuk arah angin',
-  'Semua tindakan pencegahan untuk bahaya listrik, steam, hidrolik dll telah diperiksa dan diberi label',
-  'Persyaratan penerangan daerah kerja telah memenuhi standar/layak',
-  'Memastikan tidak ada sumber api dekat bahan mudah terbakar',
-  'Memastikan tidak ada pelepasan bahan mudah terbakar dari pekerjaan lain di sekitar area kerja',
-  'Perlakuan lain yang dilakukan, sebutkan',
-];
-
-const PPE_OPTIONS = [
-  { name: 'Helmet', icon: '🪖' },
-  { name: 'Safety shoes', icon: '👢' },
-  { name: 'Seragam kerja', icon: '👔' },
-  { name: 'Masker', icon: '😷' },
-  { name: 'Safety Harness', icon: '🦺' },
-  { name: 'Goggle', icon: '🥽' },
-  { name: 'Sarung tangan', icon: '🧤' },
-  { name: 'Safety Boots', icon: '🥾' },
-  { name: 'Ear plug', icon: '🔇' },
-  { name: 'Ear Muff', icon: '🎧' },
-];
+// Last row of the HSSE column. It is not an item of gwp.checklist_hse.
+const HSE_FREE_TEXT_ROW = 'Perlakuan lain yang dilakukan, sebutkan';
 
 export default function GwpForm({ data, onChange }: GwpFormProps) {
   const update = (key: string, value: unknown) => onChange({ ...data, [key]: value });
@@ -56,6 +45,18 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
   const { mode } = usePermitFormAccess();
   const pemohonCanEdit = mode === 'fill';
   const hseCanEdit = mode === 'hse';
+
+  // The checklists come from the database (Master Data > Kustomisasi Form).
+  const lists = usePermitLists('gwp', data, mode === 'fill');
+  const freeTextMeta = lists.meta('checklist_hse', 'free_text_row');
+  const hseFreeText = typeof freeTextMeta === 'string' && freeTextMeta ? freeTextMeta : HSE_FREE_TEXT_ROW;
+  const pemohonItems = lists.items('checklist_pemohon', pemohon);
+  // The HSSE column shows the list items only. The paper form's free-text line
+  // ("perlakuan lain") has no input here, so it is not drawn.
+  const hseRows = lists.items('checklist_hse', hse.filter((item) => item !== hseFreeText));
+  const safetyNote = lists.note('checklist_pemohon', 'checklist_hse');
+  const ppeOptions = lists.items('ppe', ppe).map((name) => ({ name, icon: PPE_ICONS[name] ?? PPE_DEFAULT_ICON }));
+  const ppeNote = lists.note('ppe');
 
   const toggle = (item: string, list: string[], key: string) => {
     const next = list.includes(item) ? list.filter(i => i !== item) : [...list, item];
@@ -132,34 +133,45 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
               </tr>
             </thead>
             <tbody>
-              {CHECKLIST_PEMOHON.map((item, i) => (
-                <tr key={i} className={i % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-700/50'}>
-                  <td className="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-700 dark:text-gray-300">{item}</td>
-                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-2 text-center">
-                    <input
-                      type="checkbox"
-                      checked={pemohon.includes(item)}
-                      disabled={!pemohonCanEdit}
-                      onChange={() => toggle(item, pemohon, 'checklist_pemohon')}
-                      className="rounded text-blue-500 w-4 h-4"
-                    />
-                  </td>
-                  <td className="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-700 dark:text-gray-300">
-                    {CHECKLIST_HSE[i] || ''}
-                  </td>
-                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-2 text-center">
-                    {CHECKLIST_HSE[i] ? (
-                      <input
-                        type="checkbox"
-                        checked={hse.includes(CHECKLIST_HSE[i])}
-                        disabled
-                        readOnly
-                        className="rounded text-blue-500 w-4 h-4"
-                      />
-                    ) : null}
-                  </td>
+              {safetyNote ? (
+                <tr>
+                  <td colSpan={4} className="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-500 dark:text-gray-400">{safetyNote}</td>
                 </tr>
-              ))}
+              ) : Array.from({ length: Math.max(pemohonItems.length, hseRows.length) }, (_, i) => {
+                // The two lists can differ in length: the shorter side stays empty.
+                const item = pemohonItems[i];
+                const hseItem = hseRows[i];
+                return (
+                  <tr key={i} className={i % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-700/50'}>
+                    <td className="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-700 dark:text-gray-300">{item || ''}</td>
+                    <td className="border border-gray-300 dark:border-gray-600 px-2 py-2 text-center">
+                      {item ? (
+                        <input
+                          type="checkbox"
+                          checked={pemohon.includes(item)}
+                          disabled={!pemohonCanEdit}
+                          onChange={() => toggle(item, pemohon, 'checklist_pemohon')}
+                          className="rounded text-blue-500 w-4 h-4"
+                        />
+                      ) : null}
+                    </td>
+                    <td className="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-700 dark:text-gray-300">
+                      {hseItem || ''}
+                    </td>
+                    <td className="border border-gray-300 dark:border-gray-600 px-2 py-2 text-center">
+                      {hseItem ? (
+                        <input
+                          type="checkbox"
+                          checked={hse.includes(hseItem)}
+                          disabled
+                          readOnly
+                          className="rounded text-blue-500 w-4 h-4"
+                        />
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -178,9 +190,13 @@ export default function GwpForm({ data, onChange }: GwpFormProps) {
               </tr>
             </thead>
             <tbody>
-              {Array.from({ length: Math.ceil(PPE_OPTIONS.length / 2) }, (_, i) => {
-                const left = PPE_OPTIONS[i * 2];
-                const right = PPE_OPTIONS[i * 2 + 1];
+              {ppeNote ? (
+                <tr>
+                  <td colSpan={4} className="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-500 dark:text-gray-400">{ppeNote}</td>
+                </tr>
+              ) : Array.from({ length: Math.ceil(ppeOptions.length / 2) }, (_, i) => {
+                const left = ppeOptions[i * 2];
+                const right = ppeOptions[i * 2 + 1];
                 return (
                   <tr key={i} className={i % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-700/50'}>
                     <td className="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-700 dark:text-gray-300">

@@ -9,74 +9,13 @@ import RadioGroup from '@/components/ui/RadioGroup';
 import MasterSelect from '@/components/ui/MasterSelect';
 import DynamicFields from './DynamicFields';
 import PermitApprovalTable from './PermitApprovalTable';
+import { usePermitFormAccess } from './PermitFormContext';
+import { usePermitLists } from './usePermitList';
 
 interface HwpFormProps {
   data: Record<string, unknown>;
   onChange: (data: Record<string, unknown>) => void;
 }
-
-const BAHAYA_KOLOM_1 = [
-  'Flames/Welding/Percikan Api (Sparks)',
-  'Produk Mudah Terbakar (Flammable products)',
-  'Spontaneous Fire/Ignition',
-  'CO, H2O, Asphyxia/Intoxication',
-  'Toxic/Produk Korosif',
-  'Gas/Cairan dalam wadah bertekanan',
-  'Isolasi dengan blind flange sederhana',
-  'Lainnya',
-];
-
-const BAHAYA_KOLOM_2 = [
-  'Terdapat Area Kerja yang Berdekatan',
-  'Penghilangan Kisi/Pegangan Tangan',
-  'Area dibawah Resiko Spesifik',
-  'Kebisingan',
-  'Radiasi',
-  'Keberadaan Kabel/Pipa',
-  'Peralatan Bertegangan',
-  'Panel Bertegangan',
-  'Temperatur Tinggi/Rendah',
-  'Bahaya Biologi',
-];
-
-const BAHAYA_KOLOM_3 = [
-  'Bagian Bergerak/Berputar',
-  'Kondisi Cuaca',
-  'Bekerja dengan Alat Berat',
-  'Pengangkatan Kritis (Lifting/Rigging Plan)',
-  'Bekerja dekat Pinggiran Air',
-  'Bekerja didalam Galian',
-  'Area Terbatas',
-  'Bekerja Pada Ketinggian (>1.8m)',
-  'Bekerja pada Temporary Platform',
-  'Memerlukan Scaffolding Tube >3m',
-];
-
-const PPE_ITEMS = [
-  'Safety shoes', 'Helmet', 'Safety Glasses', 'High Reflective Vest',
-  'Pakaian Lengan Panjang', 'PVC Gloves', 'SCBA', 'Dust Mask',
-  'Face Shield', 'Alat Pelindung Pendengaran', 'Full Body Overall',
-  'Pakaian Overall untuk Chemicals', 'Full Body Harness', 'Life Lines',
-  'Life Jacket', 'Individual Gas Tester', 'Goggles', 'Welding Mask',
-  'HEPA Mask', '*PPE Khusus (Katun, Antistatik)',
-];
-
-const PERALATAN_ITEMS = [
-  'Fire Fighting Equipment', 'Peralatan Emergency',
-  'Penerangan Tambahan Temporary', 'Tersedia Akses Jalan',
-  'Safety Sign/Barikade', 'Alat Komunikasi untuk Keamanan',
-  'Selimut Api/Fire Blanket', 'PPE Khusus Untuk Area Spesifik',
-];
-
-const PERSYARATAN_ITEMS = [
-  'Diperlukan Fire Watchman', 'Pengujian Gas',
-  'Pengujian Gas Secara Kontinyu', 'Peralatan Penekan/Pembuang Udara',
-  'Berventilasi Alami/Mekanik', 'Peralatan Penguras',
-  'Pemurnian Gas Inert', 'Monitoring HSSE Permanen',
-  'Larangan Bekerja Sendirian', 'Isolasi Elektrikal/Lock-Out',
-  'Isolasi Mekanikal/Lock-Out', 'Area Bebas Bahan Mudah Terbakar',
-  'Pemantauan Area Masuk/Entry Watch', 'Monitoring Permanen (Ruang Terbatas)',
-];
 
 export default function HwpForm({ data, onChange }: HwpFormProps) {
   const update = (key: string, value: unknown) => onChange({ ...data, [key]: value });
@@ -84,6 +23,25 @@ export default function HwpForm({ data, onChange }: HwpFormProps) {
   const ppe = (data.ppe_checklist as string[]) || [];
   const peralatan = (data.peralatan_lain_checklist as string[]) || [];
   const persyaratan = (data.persyaratan_lain_checklist as string[]) || [];
+
+  // The checklists come from the database (Master Data > Kustomisasi Form).
+  const { mode } = usePermitFormAccess();
+  const lists = usePermitLists('hwp', data, mode === 'fill');
+  // The three bahaya columns share bahaya_checklist.
+  const bahayaCols = lists.groupItems(['bahaya_1', 'bahaya_2', 'bahaya_3'], bahaya);
+  const bahaya1 = bahayaCols.bahaya_1;
+  const bahaya2 = bahayaCols.bahaya_2;
+  const bahaya3 = bahayaCols.bahaya_3;
+  const bahayaNote = lists.note('bahaya_1', 'bahaya_2', 'bahaya_3');
+  const ppeItems = lists.items('ppe', ppe);
+  const peralatanItems = lists.items('peralatan_lain', peralatan);
+  const ppeNote = lists.note('ppe', 'peralatan_lain');
+  const persyaratanItems = lists.items('persyaratan_lain', persyaratan);
+  const persyaratanNote = lists.note('persyaratan_lain');
+  // The first N rows of a list are marked "wajib" (meta.wajib of the list).
+  const wajib = (key: string) => Number(lists.meta(key, 'wajib')) || 0;
+  const ppeWajib = wajib('ppe');
+  const peralatanWajib = wajib('peralatan_lain');
 
   useEffect(() => {
     const fetch = async () => {
@@ -181,20 +139,24 @@ export default function HwpForm({ data, onChange }: HwpFormProps) {
               </tr>
             </thead>
             <tbody>
-              {Array.from({ length: Math.max(BAHAYA_KOLOM_1.length, BAHAYA_KOLOM_2.length, BAHAYA_KOLOM_3.length) }, (_, i) => (
+              {bahayaNote ? (
+                <tr>
+                  <td colSpan={6} className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-500 dark:text-gray-400">{bahayaNote}</td>
+                </tr>
+              ) : Array.from({ length: Math.max(bahaya1.length, bahaya2.length, bahaya3.length) }, (_, i) => (
                 <tr key={i} className={i % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-700/50'}>
                   <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center">
-                    {BAHAYA_KOLOM_1[i] && <input type="checkbox" checked={bahaya.includes(BAHAYA_KOLOM_1[i])} onChange={() => toggle(BAHAYA_KOLOM_1[i], bahaya, 'bahaya_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
+                    {bahaya1[i] && <input type="checkbox" checked={bahaya.includes(bahaya1[i])} onChange={() => toggle(bahaya1[i], bahaya, 'bahaya_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
                   </td>
-                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{BAHAYA_KOLOM_1[i] || ''}</td>
+                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{bahaya1[i] || ''}</td>
                   <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center">
-                    {BAHAYA_KOLOM_2[i] && <input type="checkbox" checked={bahaya.includes(BAHAYA_KOLOM_2[i])} onChange={() => toggle(BAHAYA_KOLOM_2[i], bahaya, 'bahaya_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
+                    {bahaya2[i] && <input type="checkbox" checked={bahaya.includes(bahaya2[i])} onChange={() => toggle(bahaya2[i], bahaya, 'bahaya_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
                   </td>
-                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{BAHAYA_KOLOM_2[i] || ''}</td>
+                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{bahaya2[i] || ''}</td>
                   <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center">
-                    {BAHAYA_KOLOM_3[i] && <input type="checkbox" checked={bahaya.includes(BAHAYA_KOLOM_3[i])} onChange={() => toggle(BAHAYA_KOLOM_3[i], bahaya, 'bahaya_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
+                    {bahaya3[i] && <input type="checkbox" checked={bahaya.includes(bahaya3[i])} onChange={() => toggle(bahaya3[i], bahaya, 'bahaya_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
                   </td>
-                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{BAHAYA_KOLOM_3[i] || ''}</td>
+                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{bahaya3[i] || ''}</td>
                 </tr>
               ))}
             </tbody>
@@ -228,21 +190,25 @@ export default function HwpForm({ data, onChange }: HwpFormProps) {
               </tr>
             </thead>
             <tbody>
-              {Array.from({ length: Math.max(PPE_ITEMS.length, PERALATAN_ITEMS.length) }, (_, i) => (
+              {ppeNote ? (
+                <tr>
+                  <td colSpan={6} className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-500 dark:text-gray-400">{ppeNote}</td>
+                </tr>
+              ) : Array.from({ length: Math.max(ppeItems.length, peralatanItems.length) }, (_, i) => (
                 <tr key={i} className={i % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-700/50'}>
                   <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center">
-                    {PPE_ITEMS[i] && <input type="checkbox" checked={ppe.includes(PPE_ITEMS[i])} onChange={() => toggle(PPE_ITEMS[i], ppe, 'ppe_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
+                    {ppeItems[i] && <input type="checkbox" checked={ppe.includes(ppeItems[i])} onChange={() => toggle(ppeItems[i], ppe, 'ppe_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
                   </td>
-                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{PPE_ITEMS[i] || ''}</td>
+                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{ppeItems[i] || ''}</td>
                   <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center text-gray-500 dark:text-gray-400">
-                    {PPE_ITEMS[i] ? (i < 6 ? 'Ö' : '') : ''}
+                    {ppeItems[i] ? (i < ppeWajib ? '✓' : '') : ''}
                   </td>
                   <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center">
-                    {PERALATAN_ITEMS[i] && <input type="checkbox" checked={peralatan.includes(PERALATAN_ITEMS[i])} onChange={() => toggle(PERALATAN_ITEMS[i], peralatan, 'peralatan_lain_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
+                    {peralatanItems[i] && <input type="checkbox" checked={peralatan.includes(peralatanItems[i])} onChange={() => toggle(peralatanItems[i], peralatan, 'peralatan_lain_checklist')} className="w-3.5 h-3.5 text-blue-500 rounded" />}
                   </td>
-                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{PERALATAN_ITEMS[i] || ''}</td>
+                  <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-700 dark:text-gray-300">{peralatanItems[i] || ''}</td>
                   <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center text-gray-500 dark:text-gray-400">
-                    {PERALATAN_ITEMS[i] ? (i < 4 ? 'Ö' : '') : ''}
+                    {peralatanItems[i] ? (i < peralatanWajib ? '✓' : '') : ''}
                   </td>
                 </tr>
               ))}
@@ -264,9 +230,13 @@ export default function HwpForm({ data, onChange }: HwpFormProps) {
                 </tr>
               </thead>
               <tbody>
-                {Array.from({ length: Math.ceil(PERSYARATAN_ITEMS.length / 2) }, (_, i) => {
-                  const left = PERSYARATAN_ITEMS[i * 2];
-                  const right = PERSYARATAN_ITEMS[i * 2 + 1];
+                {persyaratanNote ? (
+                  <tr>
+                    <td colSpan={4} className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-gray-500 dark:text-gray-400">{persyaratanNote}</td>
+                  </tr>
+                ) : Array.from({ length: Math.ceil(persyaratanItems.length / 2) }, (_, i) => {
+                  const left = persyaratanItems[i * 2];
+                  const right = persyaratanItems[i * 2 + 1];
                   return (
                     <tr key={i} className={i % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-700/50'}>
                       <td className="border border-gray-300 dark:border-gray-600 px-2 py-1.5 text-center">

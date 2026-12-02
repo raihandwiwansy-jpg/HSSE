@@ -226,7 +226,7 @@ const children = [
   part('Bagian B. Akun kontraktor dan Safety Induction'),
 
   h1('9. Registrasi akun kontraktor'),
-  p('Kontraktor mendaftar sendiri. Akun baru ada setelah Admin HSE menyetujui permintaannya.'),
+  p('Kontraktor mendaftar sendiri. Akun baru ada setelah Admin HSE menyetujui permintaannya.', { keepNext: true }),
   flow([
     ['Kontraktor', 'Di halaman login, klik **Daftar akun kontraktor**. Mengisi data diri, nomor registrasi safety induction, dan melampirkan halaman depan serta halaman pengesahan kontrak/SPK/WO yang sudah ditandatangani.', '-'],
     ['Aplikasi', 'Memberi nomor permintaan, misalnya REQ-2026-00001.', 'Menunggu persetujuan'],
@@ -286,7 +286,7 @@ const children = [
   part('Bagian C. Laporan keselamatan'),
 
   h1('11. Safety Patrol'),
-  p('Safety Patrol diisi karyawan, apa pun rolenya. Akun kontraktor tidak mengisi Safety Patrol.'),
+  p('Safety Patrol diisi karyawan, apa pun rolenya. Akun kontraktor tidak mengisi Safety Patrol.', { keepNext: true }),
   flow([
     ['Pelapor (karyawan)', 'Buka menu **Safety Patrol**, klik **Buat Laporan Baru**. Mengisi tanggal, waktu, kategori patrol, lokasi, observer, auditee, dan leader; mencentang temuan pada tiap kelompok checklist; menulis hasil observasi; bila perlu tindakan, mengisi tindakan perbaikan dan batas waktunya; melampirkan foto.', 'Menunggu'],
     ['Audit', 'Membuka laporan, klik **Review Laporan**, lalu **Setujui** atau **Tolak** dengan catatan.', 'Menunggu'],
@@ -301,7 +301,7 @@ const children = [
   bullet('Pelapor ber-role User hanya melihat laporannya sendiri.'),
 
   h1('12. Safety Behavior Observation'),
-  p('Safety Behavior Observation diisi semua pengguna, termasuk kontraktor. Kontraktor hanya melihat laporannya sendiri.'),
+  p('Safety Behavior Observation diisi semua pengguna, termasuk kontraktor. Kontraktor hanya melihat laporannya sendiri.', { keepNext: true }),
   flow([
     ['Pelapor', 'Buka menu **Safety Behavior**, klik **Buat Laporan Baru**. Mengisi tanggal, waktu, lokasi, observer, dan auditee; menandai tiap butir pengamatan sebagai **Safe** atau **At Risk**; mengisi Observation Report: kategori perilaku, aktivitas yang dilakukan, alasan berisiko, dan tindakan perbaikan; melampirkan foto.', 'Menunggu'],
     ['Audit', '**Review Laporan**, lalu **Setujui** atau **Tolak** dengan catatan.', 'Menunggu'],
@@ -312,7 +312,7 @@ const children = [
   p('Aturan penolakan, perubahan, penghapusan, dan cetak sama dengan Safety Patrol.'),
 
   h1('13. Laporan Insiden'),
-  p('Laporan insiden dibuat Admin HSE atau Kasubag. Menu Insiden tampil untuk kedua role itu.'),
+  p('Laporan insiden dibuat Admin HSE atau Kasubag. Menu Insiden tampil untuk kedua role itu.', { keepNext: true }),
   flow([
     ['Admin HSE atau Kasubag', 'Buka menu **Insiden**, klik **Laporkan Insiden**. Mengisi judul, jenis (Kecelakaan, Near Miss, atau Unsafe Condition), lokasi, tanggal kejadian, deskripsi, dan foto.', 'Pending (Baru)'],
     ['Admin HSE', 'Memulai penyelidikan dan mengubah status di halaman detail.', 'Investigation'],
@@ -359,7 +359,41 @@ const children = [
   spacer(),
   p('Semua dropdown di atas bisa dicari. Untuk Peralatan, Bahaya, dan Kategori Patrol, pengisi form dapat menambah pilihan yang belum ada langsung dari dropdown. Lokasi hanya dapat ditambah Admin HSE, karena lokasi baru belum punya pemilik lokasi.'),
 
-  // KUSTOMISASI
+  h1('17. Kustomisasi form'),
+  p('Admin HSE mengubah isi form di Pengaturan > Master Data > **Kustomisasi Form**. Pilih form di bagian atas; daftar checklist dan field tambahan form itu tampil di bawahnya.'),
+  table([2800, 6226], ['Form', 'Yang bisa diubah'], [
+    ['Safety Patrol, Safety Behavior', 'Kategori (tambah, ganti nama, urutkan, nonaktifkan) dan butir tiap kategori'],
+    ['GWP', 'Daftar check pemohon, daftar check HSSE, dan daftar APD'],
+    ['HWP', 'Analisa bahaya (tiga kolom), PPE, peralatan lainnya, dan persyaratan lainnya'],
+    ['CSE', 'Persyaratan yang diisi pemberi izin'],
+    ['ELP', 'Isolasi checklist'],
+    ['EWP', 'Bahaya-bahaya terkait'],
+    ['RWP', 'Checklist radiografi, potensi bahaya, pencegahan, dan PPE'],
+    ['WHP', 'Checklist ketinggian, pengamat safety, inspeksi peralatan, dan rencana penyelamatan'],
+    ['Verifikasi HSSE', 'Butir yang wajib dicentang HSSE sebelum menyetujui tiap jenis izin'],
+    ['Semua form, termasuk LWP', 'Field tambahan: teks, angka, tanggal, centang, atau pilihan'],
+  ]),
+  spacer(),
+  h2('Mengubah butir checklist'),
+  ...steps([
+    'Pilih form. Pada daftar yang ingin diubah, ketik ulang teks butir, pindahkan dengan panah naik/turun, atau hapus dengan tanda silang.',
+    'Untuk butir baru, ketik di kolom **Butir baru** lalu klik **Tambah**.',
+    'Klik **Simpan**. Daftar yang sudah diubah diberi tanda "Sudah diubah dari bawaan" dan bisa dikembalikan dengan tombol **Kembalikan ke bawaan**.',
+  ]),
+  p('Pada Safety Patrol dan Safety Behavior, **Tambah kategori** membuat kelompok checklist baru. Kategori bisa diganti namanya, diurutkan, dan dinonaktifkan. Kategori bawaan tidak bisa dihapus, hanya dinonaktifkan.'),
+  h2('Menambah field'),
+  ...steps([
+    'Pada bagian **Field tambahan**, klik **Tambah field**.',
+    'Isi nama field dan pilih jenis isiannya. Untuk jenis pilihan, tulis pilihannya satu per baris, atau ambil dari master data (Lokasi, Departemen, Peralatan, Bahaya, Kategori Patrol, APD).',
+    'Simpan. Field muncul di form pada bagian **Informasi Tambahan**, juga di halaman detail dan cetakan.',
+  ]),
+  h2('Aturan'),
+  bullet('Perubahan berlaku untuk dokumen yang diisi setelahnya. Izin dan laporan yang sudah diisi tetap menampilkan daftar seperti saat diisi, di layar maupun di cetakan.'),
+  bullet('Butir dikenali dari teksnya. Mengganti teks sebuah butir berarti butir itu menjadi butir baru untuk dokumen berikutnya.'),
+  bullet('Susunan form resmi, nomor dokumen, baris tanda tangan, dan alur persetujuan tidak berubah.'),
+  bullet('HSSE hanya bisa menyetujui izin setelah semua butir verifikasi untuk setiap izin dalam paket dicentang.'),
+  bullet('Belum bisa diubah dari menu ini: pertanyaan Ya/Tidak pada LWP, tabel kewaspadaan pada EWP, dan kolom JSA.'),
+
 
   h1('18. Siapa membuka menu apa'),
   table([2626, 1000, 1150, 1000, 900, 1150, 1200], ['Menu', 'Admin HSE', 'Supervisor', 'Kasubag', 'Audit', 'Karyawan (User)', 'Kontraktor'], [
@@ -385,7 +419,7 @@ const children = [
     ['Role pengguna (Admin, Supervisor, Audit, Kasubag)', 'Pengaturan > Master Data > Users > Edit'],
     ['Register safety induction', 'Menu Safety Induction'],
     ['Pilihan Peralatan, Bahaya, Kategori Patrol', 'Pengaturan > Master Data > Referensi'],
-    // KUSTOMISASI-ROW
+    ['Butir checklist dan field tambahan tiap form', 'Pengaturan > Master Data > Kustomisasi Form'],
   ]),
   spacer(),
   p('Role diatur di HSSE, bukan di InTes. Karyawan yang baru pertama kali masuk mendapat role User.'),

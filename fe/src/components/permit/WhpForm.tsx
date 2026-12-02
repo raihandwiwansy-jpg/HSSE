@@ -5,49 +5,33 @@ import { getNextSequence } from '@/lib/api/permit';
 import MasterSelect from '@/components/ui/MasterSelect';
 import DynamicFields from './DynamicFields';
 import PermitApprovalTable from './PermitApprovalTable';
+import { usePermitFormAccess } from './PermitFormContext';
+import { usePermitLists, whpAnswers } from './usePermitList';
 
 interface WhpFormProps { data: Record<string,unknown>; onChange: (d: Record<string,unknown>)=>void; }
 
-const CHECKLIST_WHP = [
-  {k:'area_masuk_keluar',l:'Diketahui dimana area masuk dan keluar untuk pekerjaan pada ketinggian'},
-  {k:'barikade',l:'Barikade dan tanda peringatan dipasang disekitar area kerja'},
-  {k:'drop_zone',l:'Drop Zone didirikan, lengkap dengan barikade dan tanda peringatan'},
-];
-
-const CHECKLIST_PENGAMAT = [
-  {k:'pengamat_safety',l:'Pengamat Safety telah dikerahkan di area yang diperlukan'},
-];
-
-const CHECKLIST_INSPEKSI = [
-  {k:'peralatan_akses_inspeksi',l:'Peralatan akses kerja pada ketinggian diinspeksi dan diberi tag (Kode warna)'},
-  {k:'peralatan_keselamatan_inspeksi',l:'Peralatan keselamatan kerja pada ketinggian diinspeksi dan diberi tag'},
-  {k:'anchor_point_permanen',l:'Anchor Point permanen sesuai jenis pekerjaan, memiliki papan informasi, diinspeksi dan diberi tag'},
-];
-
-const CHECKLIST_RENCANA = [
-  {k:'safety_harness',l:'Pekerja menggunakan safety harness saat pekerjaan'},
-  {k:'penilaian_risiko_rendah',l:'Penilaian risiko menunjukkan risiko rendah terhadap ketinggian'},
-];
+// The four checklists of section 2. They share checklist_whp, which holds the labels answered "Ya".
+const WHP_LISTS = ['checklist', 'pengamat', 'inspeksi', 'rencana'];
 
 const Sec = ({title,children}:{title:string;children:React.ReactNode}) => (
   <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-3 sm:p-4 space-y-3 border border-gray-200 dark:border-gray-700">
     <h4 className="font-bold text-gray-800 dark:text-white text-xs sm:text-sm border-b-2 border-gray-200 dark:border-gray-700 pb-2 uppercase tracking-wide">{title}</h4>{children}</div>
 );
 
-const WhpYaTidakRow = ({k,l,checklist,onFieldChange}:{k:string;l:string;checklist:string[];onFieldChange:(k:string,v:unknown)=>void}) => {
-  const isChecked = checklist.includes(k);
+const WhpYaTidakRow = ({name,l,checklist,onFieldChange}:{name:string;l:string;checklist:string[];onFieldChange:(k:string,v:unknown)=>void}) => {
+  const isChecked = checklist.includes(l);
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-2 py-2 border-b border-gray-200 dark:border-gray-700 last:border-0">
       <span className="text-xs text-gray-700 dark:text-gray-300 flex-1 leading-relaxed">{l}</span>
       <div className="flex gap-3">
         <label className="flex items-center gap-1 cursor-pointer">
-          <input type="radio" name={`whp_${k}`} checked={isChecked}
-            onChange={()=>{const n=checklist.includes(k)?checklist.filter(x=>x!==k):[...checklist,k];onFieldChange('checklist_whp',n);}} className="text-blue-500"/>
+          <input type="radio" name={name} checked={isChecked}
+            onChange={()=>{const n=checklist.includes(l)?checklist.filter(x=>x!==l):[...checklist,l];onFieldChange('checklist_whp',n);}} className="text-blue-500"/>
           <span className="text-xs text-gray-600 dark:text-gray-300">Ya</span>
         </label>
         <label className="flex items-center gap-1 cursor-pointer">
-          <input type="radio" name={`whp_${k}`} checked={!isChecked}
-            onChange={()=>{const n=checklist.filter(x=>x!==k);onFieldChange('checklist_whp',n);}} className="text-blue-500"/>
+          <input type="radio" name={name} checked={!isChecked}
+            onChange={()=>{const n=checklist.filter(x=>x!==l);onFieldChange('checklist_whp',n);}} className="text-blue-500"/>
           <span className="text-xs text-gray-600 dark:text-gray-300">Tidak</span>
         </label>
       </div>
@@ -57,7 +41,18 @@ const WhpYaTidakRow = ({k,l,checklist,onFieldChange}:{k:string;l:string;checklis
 
 export default function WhpForm({ data, onChange }: WhpFormProps) {
   const u = (k:string,v:unknown) => onChange({...data,[k]:v});
-  const checklist = (data.checklist_whp as string[])||[];
+
+  // The checklists come from the database (Master Data > Kustomisasi Form).
+  const { mode } = usePermitFormAccess();
+  const lists = usePermitLists('whp', data, mode === 'fill');
+  // Answers are stored as item labels. Older permits stored a short key per row:
+  // those are read as their label, and written back as labels on the next change.
+  const checklist = whpAnswers(data, lists.legacyKeys(...WHP_LISTS));
+  const whpItems = lists.groupItems(WHP_LISTS, checklist);
+  const whpNote = lists.note(...WHP_LISTS);
+  const rows = (key: string) => whpNote
+    ? <p className="text-xs text-gray-500 dark:text-gray-400">{whpNote}</p>
+    : whpItems[key].map((l,i)=>(<WhpYaTidakRow key={i} name={`whp_${key}_${i}`} l={l} checklist={checklist} onFieldChange={u} />));
 
   useEffect(() => {
     const fetch = async () => {
@@ -129,7 +124,7 @@ export default function WhpForm({ data, onChange }: WhpFormProps) {
 
       {/* SECTION 2: Checklist Bekerja Pada Ketinggian */}
       <Sec title="SECTION 2: Checklist Bekerja Pada Ketinggian">
-        {CHECKLIST_WHP.map(({k,l})=>(<WhpYaTidakRow key={k} k={k} l={l} checklist={checklist} onFieldChange={u} />))}
+        {rows('checklist')}
 
         {/* Pengendali Resiko */}
         <div className="pt-2">
@@ -150,14 +145,14 @@ export default function WhpForm({ data, onChange }: WhpFormProps) {
           <textarea className="hse-input min-h-[60px] text-sm" value={(data.peralatan_whp as string)||''} onChange={e=>u('peralatan_whp',e.target.value)} placeholder="Contoh: Platform Elevasi, Man Lifting Basket Box, Fall Arrest..." />
         </div>
 
-        {CHECKLIST_PENGAMAT.map(({k,l})=>(<WhpYaTidakRow key={k} k={k} l={l} checklist={checklist} onFieldChange={u} />))}
+        {rows('pengamat')}
 
         {/* Nama Pengamat Safety */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input label="Nama Pengamat Safety" name="nama_pengamat_safety" value={(data.nama_pengamat_safety as string)||''} onChange={e=>u('nama_pengamat_safety',e.target.value)} register={()=>({})} placeholder="Nama Pengamat Safety" />
         </div>
 
-        {CHECKLIST_INSPEKSI.map(({k,l})=>(<WhpYaTidakRow key={k} k={k} l={l} checklist={checklist} onFieldChange={u} />))}
+        {rows('inspeksi')}
 
         {/* Anchor Point Temporer */}
         <div className="pt-2">
@@ -177,7 +172,7 @@ export default function WhpForm({ data, onChange }: WhpFormProps) {
         {/* Rencana Penyelamatan */}
         <div className="pt-2">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Rencana penyelamatan pada pekerjaan risiko tinggi</label>
-          {CHECKLIST_RENCANA.map(({k,l})=>(<WhpYaTidakRow key={k} k={k} l={l} checklist={checklist} onFieldChange={u} />))}
+          {rows('rencana')}
         </div>
 
         {/* Instruksi Tambahan */}

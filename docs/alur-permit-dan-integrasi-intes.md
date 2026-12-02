@@ -16,7 +16,7 @@ Dokumen ini menjelaskan alur izin kerja di MS-HSSE setelah perubahan 1 Desember 
 - Pendaftaran terbuka (`POST /api/register`) dihapus. Kontraktor mendaftar lewat permintaan akun yang harus disetujui Admin HSE (lihat Registrasi akun kontraktor).
 - Reset password hanya lewat Admin HSE (Users > Edit, isi kolom Password). Sesi lama akun itu langsung berakhir. Fitur lupa password dengan OTP dihapus.
 
-Versi ringkas untuk pengguna ada di `Alur-Izin-Kerja-MS-HSSE.docx`.
+Versi untuk pengguna, mencakup semua proses, ada di `Alur-Izin-Kerja-MS-HSSE.docx`. File itu dibuat dari `docs/generator/alur-proses.js` (`cd docs/generator && npm install && npm run build`); ubah teksnya di sana, bukan di Word.
 
 ## Pemilik lokasi
 
@@ -79,6 +79,22 @@ Dropdown yang pilihannya berasal dari Master Data bisa dicari. Bila pilihan yang
 - Nama yang sudah ada tidak digandakan, walaupun huruf besar-kecilnya berbeda: pilihan lama yang dipakai.
 - Mengubah dan menghapus pilihan tetap hanya lewat Pengaturan > Master Data oleh Admin HSE.
 - Endpoint: `POST /api/master-data/{type}/options` dengan isi `{"nama": "..."}`, dibatasi 30 permintaan per menit per pengguna.
+
+## Kustomisasi form
+
+Admin HSE mengubah isi form di Pengaturan > Master Data > **Kustomisasi Form**: butir checklist tiap form, kategori Safety Patrol dan Safety Behavior, dan field tambahan.
+
+- Checklist disimpan di tabel `form_lists` (`form`, `key`, `title`, `items`). Tabel diisi saat migrasi dari `be/database/data/form_lists.json`: 39 daftar, 275 butir, sama dengan yang dulu tertulis di kode frontend. Frontend tidak lagi menyimpan daftar butir; semuanya dibaca dari `GET /api/form-lists?form=...` lewat `fe/src/lib/formLists.ts`.
+- Form: `gwp`, `hwp`, `cse`, `elp`, `ewp`, `rwp`, `whp`, `hse_verification` (butir verifikasi HSSE per jenis izin), `safety_patrol`, `safety_behavior`. Pada dua form terakhir seluruh kategori bisa ditambah, diganti nama, diurutkan, dan dinonaktifkan. Daftar form lain terikat pada tempat tertentu di form resmi, jadi hanya butirnya yang berubah.
+- **Dokumen lama tidak ikut berubah.** Server menyimpan salinan daftar dan field tambahan ke dalam dokumen saat diisi: kunci `_lists` dan `_fields` di `detail_data` (izin, saat pemohon menyimpan form) dan di `observation_data` (Safety Patrol/Behavior). Nilai `_lists`/`_fields` dari klien selalu diganti server. Layar detail dan cetakan memakai salinan itu; dokumen tanpa salinan memakai daftar saat ini. Label yang tersimpan tetapi tidak ada di daftar tetap ditampilkan.
+- Jawaban disimpan sebagai teks butir. Karena itu butir dalam satu daftar tidak boleh kembar, dan mengganti teks sebuah butir berarti butir baru untuk dokumen berikutnya.
+- Bentuk simpan yang berubah: inisial persyaratan CSE (`checklist_inisial`, per label), isolasi checklist ELP (`checklist_isolasi`, per label, nilai `ya`/`tidak`), dan checklist WHP (label, bukan kunci pendek). Data lama dengan bentuk sebelumnya tetap terbaca.
+- **Verifikasi HSSE diperiksa server**: `POST /api/permit/{id}/hse-verify` dengan keputusan setuju ditolak (422) bila ada butir verifikasi yang belum dicentang untuk salah satu izin dalam paket. Daftar butir saat itu ikut disimpan di `workflow_data.hse_verification.lists`.
+- Field tambahan memakai tabel `master_permit_fields` (kolom baru `options` untuk pilihan sendiri). Nama field dibuat otomatis berawalan `extra_`. Pada form izin nilainya disimpan di `detail_data`, pada Safety Patrol/Behavior di `observation_data.extra`.
+- Belum bisa dikustomisasi: pertanyaan Ya/Tidak pada LWP, tabel kewaspadaan EWP, dan kolom JSA.
+- Endpoint admin: `GET /api/form-lists/forms`, `POST /api/form-lists` (kategori baru), `PUT /api/form-lists/{id}`, `PUT /api/form-lists/order`, `POST /api/form-lists/{id}/reset`, `DELETE /api/form-lists/{id}` (hanya kategori buatan sendiri).
+
+Laporan Safety Patrol atau Safety Behavior yang ditolak salah satu reviewer kembali menunggu review pihak itu setelah pelapor mengubah laporannya. Sebelumnya laporan seperti itu tertahan selamanya.
 
 ## Master data dari InTes dan yang dihapus dari menu
 
@@ -193,6 +209,7 @@ php artisan db:seed --class=DemoDataPurgeSeeder   # hapus
 - Password bawaan `demo12345`. Di server produksi seeder menolak jalan tanpa `DEMO_PASSWORD`, karena akun demo termasuk akun admin.
 - Master data ikut diisi: 7 APD (stok tersedia, stok habis, kadaluarsa, lewat tanggal tetapi masih aktif, non-aktif), 7 Peralatan, 10 Bahaya, dan 5 Kategori Patrol.
 - `DemoInductionSeeder` (dijalankan otomatis di akhir `DemoDataSeeder`) mengisi 6 catatan Safety Induction, termasuk satu orang yang induction dua kali, dan 6 permintaan akun kontraktor: empat menunggu (induction berlaku, No. Reg tidak ditemukan, kedaluwarsa, milik orang lain), satu disetujui (`doni.kontraktor@demo.test`), satu ditolak. Seeder ini bisa dijalankan sendiri tanpa mengulang izin demo: `php artisan db:seed --class=DemoInductionSeeder`.
+- Kustomisasi form ikut dicontohkan: satu kategori tambahan di Safety Patrol (`Demo - Kendaraan dan Alat Berat`) dan satu field tambahan (`Demo - Kondisi cuaca`), keduanya terisi pada laporan Safety Patrol demo.
 - Data demo dikenali dari email `@demo.test`, lokasi dan master data berawalan `Demo - `, dan No. Reg induction berawalan `DEMO-`. Data lain tidak disentuh, baik saat dibuat ulang maupun dihapus.
 - Di container produksi: `docker exec -u www-data -e DEMO_PASSWORD=... hsse-be-app php artisan db:seed --class=DemoDataSeeder --force`. Pakai `-u www-data`: container berjalan sebagai root, dan lampiran demo yang ditulis root membuat folder `storage/app/private/account-requests` tidak bisa ditulisi proses web, sehingga pendaftaran kontraktor gagal menyimpan lampiran. Bila terlanjur: `docker exec hsse-be-app chown -R www-data:www-data storage/app/private`.
 
@@ -211,3 +228,4 @@ Test memakai SQLite in-memory (`phpunit.xml`), jadi tidak menyentuh database ker
 - `tests/Feature/MasterOptionTest.php`: menambah pilihan dari dropdown, siapa boleh menambah ke daftar mana, nama yang sudah ada tidak digandakan, departemen dan jumlah karyawan dari InTes.
 - `tests/Feature/AccountRequestTest.php`: permintaan akun kontraktor dari pengiriman, lampiran, cek status, sampai disetujui atau ditolak.
 - `tests/Feature/SafetyInductionTest.php`: register Safety Induction, urutan induction per NIK, masa berlaku, nomor berikutnya, dan impor Excel.
+- `tests/Feature/FormListTest.php`: daftar bawaan form, perubahan butir dan kategori oleh admin, salinan daftar di dalam dokumen, dan verifikasi HSSE yang harus lengkap.

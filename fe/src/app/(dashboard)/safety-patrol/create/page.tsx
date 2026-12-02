@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createSafetyPatrol } from '@/lib/api/safetyPatrol';
@@ -10,64 +10,12 @@ import { toast } from 'react-toastify';
 import { ArrowLeft, Send } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import PermitModal from '@/components/permit/PermitModal';
+import DynamicFields from '@/components/permit/DynamicFields';
 import CameraCapture from '@/components/ui/CameraCapture';
+import { useFormLists, formCategories, categoryHeading } from '@/lib/formLists';
+import { checklistNotice } from '@/components/forms/safetyChecklist';
 
 interface PhotoItem { file: File; preview: string; }
-
-const REACTIONS_ITEMS = [
-  'Disiplin safety hanya karena atasan',
-  'Melakukan pekerjaan dengan sembrono, jika tidak ada atasan',
-  'Safety tidak menjadi bagian dari rutinitas pekerjaan',
-  'Berpura-pura melakukan pekerjaan dengan aman',
-  'Menghindari observator',
-];
-
-const PPE_ITEMS = [
-  'Tidak/Menggunakan Safety Shoes',
-  'Tidak/Menggunakan Helmet',
-  'Tidak/Menggunakan Ear plug/ear muff',
-  'Tidak/Menggunakan Face Shield',
-  'Tidak/Menggunakan Safety Harness',
-  'Tidak/Menggunakan Masker Debu/Masker Gas',
-  'Tidak/Menggunakan Sarung tangan',
-];
-
-const POSITION_ITEMS = [
-  'Berada pada lokasi temperature/tegangan tinggi',
-  'Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya',
-  'Melakukan pekerjaan yg terlalu keras',
-  'Berada di antara/dalam objek yg tertutup/sumber bahaya',
-  'Terlalu dekat dengan sumber api/bahaya',
-];
-
-const TOOLS_ITEMS = [
-  'Cara penggunaan alat kerja yg salah',
-  'Menggunakan Alat/peralatan yg salah',
-  'Tidak sesuai dengan prosedur yg berlaku',
-  'Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency',
-];
-
-const PROCEDURE_ITEMS = [
-  'Tidak memiliki prosedure',
-  'Tidak mengetahui/memahami isi prosedure',
-  'Tidak melakukan sesuai dengan prosedur yg berlaku',
-  'Tidak perduli dengan kondisi housekeeping tempat kerja',
-  'Tempat kerja berantakan dan kotor',
-];
-
-interface ChecklistCategory {
-  key: string;
-  title: string;
-  items: string[];
-}
-
-const CATEGORIES: ChecklistCategory[] = [
-  { key: 'reactions_of_people', title: 'A. Reactions of People', items: REACTIONS_ITEMS },
-  { key: 'ppe', title: 'B. PPE (Alat Pelindung Diri)', items: PPE_ITEMS },
-  { key: 'position_of_people', title: 'C. Position of People', items: POSITION_ITEMS },
-  { key: 'tools_and_equipment', title: 'D. Tools and Equipment', items: TOOLS_ITEMS },
-  { key: 'procedure_housekeeping', title: 'E. Procedure and Housekeeping', items: PROCEDURE_ITEMS },
-];
 
 export default function CreateSafetyPatrolPage() {
   const router = useRouter();
@@ -88,6 +36,13 @@ export default function CreateSafetyPatrolPage() {
 
   const [checklist, setChecklist] = useState<Record<string, Record<string, boolean>>>({});
   const [lainnya, setLainnya] = useState<Record<string, string>>({});
+  // Answers to the extra fields admin HSE configured for this form
+  const [extra, setExtra] = useState<Record<string, unknown>>({});
+
+  // A new report is filled against today's categories (Master Data > Kustomisasi Form)
+  const { lists, loading: listsLoading, failed: listsFailed } = useFormLists('safety_patrol');
+  const categories = useMemo(() => formCategories(lists, null, () => [], true), [lists]);
+  const listNotice = checklistNotice({ loading: listsLoading, failed: listsFailed });
 
   const [showModal, setShowModal] = useState(true);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
@@ -116,7 +71,7 @@ export default function CreateSafetyPatrolPage() {
 
   const buildObservationData = () => {
     const data: Record<string, any> = {};
-    CATEGORIES.forEach(cat => {
+    categories.forEach(cat => {
       const items = cat.items
         .filter(item => checklist[cat.key]?.[item])
         .map(item => ({ label: item, checked: true }));
@@ -127,6 +82,7 @@ export default function CreateSafetyPatrolPage() {
     });
     data.observasi = observasi;
     data.perlu_tindakan = perluTindakan;
+    if (Object.keys(extra).length > 0) data.extra = extra;
     return data;
   };
 
@@ -195,17 +151,23 @@ export default function CreateSafetyPatrolPage() {
           </div>
         </div>
 
+        {/* Extra fields configured by admin HSE */}
+        <DynamicFields permitType="safety_patrol" data={extra} onChange={setExtra} />
+
         {/* Observation Checklist */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
           {/* LEFT: Checklist Categories */}
           <div className="lg:col-span-3 space-y-4">
-            {CATEGORIES.map(cat => {
+            {listNotice && (
+              <p className={`text-xs italic ${listsFailed ? 'text-red-500' : 'text-gray-400'}`}>{listNotice}</p>
+            )}
+            {!listNotice && categories.map((cat, index) => {
               const catChecklist = checklist[cat.key] || {};
               const checkedCount = Object.values(catChecklist).filter(Boolean).length;
               return (
                 <div key={cat.key} className="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-700 shadow-sm">
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{cat.title}</h4>
+                    <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">{categoryHeading(index, cat.title)}</h4>
                     <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full">{checkedCount}/{cat.items.length}</span>
                   </div>
                   <div className="space-y-1">
@@ -219,10 +181,12 @@ export default function CreateSafetyPatrolPage() {
                       />
                     ))}
                   </div>
-                  <div className="mt-2">
-                    <label className="text-[10px] text-gray-400">Kondisi lainnya:</label>
-                    <input type="text" value={lainnya[cat.key] || ''} onChange={e => setLainnya(prev => ({ ...prev, [cat.key]: e.target.value }))} className="hse-input text-xs mt-1" placeholder="Lainnya..." />
-                  </div>
+                  {cat.lainnya && (
+                    <div className="mt-2">
+                      <label className="text-[10px] text-gray-400">Kondisi lainnya:</label>
+                      <input type="text" value={lainnya[cat.key] || ''} onChange={e => setLainnya(prev => ({ ...prev, [cat.key]: e.target.value }))} className="hse-input text-xs mt-1" placeholder="Lainnya..." />
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -301,7 +265,7 @@ export default function CreateSafetyPatrolPage() {
         <Button variant="outline" size="sm" onClick={handleClose}>
           <ArrowLeft size={16} /> Batal
         </Button>
-        <Button size="sm" onClick={handleSubmit} isLoading={createMut.isPending} disabled={!lokasi || !tanggal}>
+        <Button size="sm" onClick={handleSubmit} isLoading={createMut.isPending} disabled={!lokasi || !tanggal || Boolean(listNotice)}>
           <Send size={16} /> Submit ke Admin
         </Button>
       </div>

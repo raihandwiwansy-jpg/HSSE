@@ -1,6 +1,9 @@
 'use client';
 
 import { SafetyPatrol } from '@/types';
+import ExtraFieldsView from '@/components/forms/ExtraFieldsView';
+import { useFormLists, formCategories, categoryHeading, snapshotOf, fieldSnapshotOf, type FormCategory } from '@/lib/formLists';
+import { checklistNotice, storedItems, storedLabelsOf } from '@/components/forms/safetyChecklist';
 
 interface SafetyPatrolPrintViewProps {
   data: SafetyPatrol;
@@ -35,22 +38,23 @@ const S = {
 };
 
 export default function SafetyPatrolPrintView({ data }: SafetyPatrolPrintViewProps) {
-  const od = data.observation_data || {};
+  const od = (data.observation_data || {}) as Record<string, any>;
 
-  const renderChecklist = (
-    title: string,
-    items: string[],
-    catKey: keyof typeof od
-  ) => {
-    const cat = od[catKey] as any;
-    const activeItems = cat?.items || [];
-    const lainnya = cat?.lainnya;
+  // The report's own copy of the categories wins. Only a report saved before
+  // the copy existed is printed against today's categories.
+  const { lists, loading, failed } = useFormLists(snapshotOf(od) ? null : 'safety_patrol');
+  const categories = formCategories(lists, od, storedLabelsOf(od), false);
+  const listNotice = checklistNotice({ loading, failed });
+
+  const renderChecklist = (category: FormCategory, index: number) => {
+    const ticked = storedItems(od, category.key).filter(item => item.checked !== false).map(item => item.label);
+    const lainnya = od[category.key]?.lainnya;
 
     return (
-      <div style={S.checklistBox}>
-        <div style={S.checklistCatTitle}>{title}</div>
-        {items.map((item, idx) => {
-          const isChecked = activeItems.some((ai: any) => ai.label === item && ai.checked);
+      <div key={category.key} style={S.checklistBox}>
+        <div style={S.checklistCatTitle}>{categoryHeading(index, category.title)}</div>
+        {category.items.map((item, idx) => {
+          const isChecked = ticked.includes(item);
           return (
             <div key={idx} style={S.checklistItem}>
               <span style={{ ...S.chkBox, color: isChecked ? '#b91c1c' : '#888' }}>
@@ -159,66 +163,9 @@ export default function SafetyPatrolPrintView({ data }: SafetyPatrolPrintViewPro
             <td style={S.leftCol}>
               <div style={S.checklistTitle}>Observation Checklist</div>
 
-              {renderChecklist(
-                'Reactions of People',
-                [
-                  'Disiplin safety hanya karena atasan',
-                  'Melakukan pekerjaan dengan sembrono, jika tidak ada atasan',
-                  'Safety tidak menjadi bagian dari rutinitas pekerjaan',
-                  'Berpura-pura melakukan pekerjaan dengan aman',
-                  'Menghindari observator'
-                ],
-                'reactions_of_people'
-              )}
-
-              {renderChecklist(
-                'PPE (Alat Pelindung Diri)',
-                [
-                  'Tidak/Menggunakan Safety Shoes',
-                  'Tidak/Menggunakan Helmet',
-                  'Tidak/Menggunakan Ear plug/ear muff',
-                  'Tidak/Menggunakan Face Shield',
-                  'Tidak/Menggunakan Safety Harness',
-                  'Tidak/Menggunakan Masker Debu/Masker Gas',
-                  'Tidak/Menggunakan Sarung tangan'
-                ],
-                'ppe'
-              )}
-
-              {renderChecklist(
-                'Position of People',
-                [
-                  'Berada pada lokasi temperature/tegangan tinggi*',
-                  'Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya*',
-                  'Melakukan pekerjaan yg terlalu keras',
-                  'Berada di antara/dalam objek yg tertutup/sumber bahaya*',
-                  'Terlalu dekat dengan sumber api/bahaya'
-                ],
-                'position_of_people'
-              )}
-
-              {renderChecklist(
-                'Tools and Equipment (Alat & Peralatan Kerja)',
-                [
-                  'Cara penggunaan alat kerja yg salah',
-                  'Menggunakan Alat/peralatan yg salah',
-                  'Tidak sesuai dengan prosedur yg berlaku',
-                  'Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency'
-                ],
-                'tools_and_equipment'
-              )}
-
-              {renderChecklist(
-                'Procedure and Housekeeping',
-                [
-                  'Tidak memiliki prosedure',
-                  'Tidak mengetahui/memahami isi prosedure',
-                  'Tidak melakukan sesuai dengan prosedur yg berlaku',
-                  'Tidak perduli dengan kondisi housekeeping tempat kerja',
-                  'Tempat kerja berantakan dan kotor'
-                ],
-                'procedure_housekeeping'
-              )}
+              {listNotice
+                ? <div style={{ ...S.checklistBox, fontStyle: 'italic', color: '#555' }}>{listNotice}</div>
+                : categories.map(renderChecklist)}
             </td>
 
             {/* Right side: Observation Report */}
@@ -252,6 +199,9 @@ export default function SafetyPatrolPrintView({ data }: SafetyPatrolPrintViewPro
                   </>
                 )}
               </div>
+
+              {/* Extra fields the report was filled with */}
+              <ExtraFieldsView fields={fieldSnapshotOf(od)} values={od.extra} variant="print" />
 
               {/* Signatures Table */}
               <table style={S.signTbl}>

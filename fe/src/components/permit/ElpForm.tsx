@@ -5,26 +5,10 @@ import Input from '@/components/ui/Input';
 import MasterSelect from '@/components/ui/MasterSelect';
 import DynamicFields from './DynamicFields';
 import PermitApprovalTable from './PermitApprovalTable';
+import { usePermitFormAccess } from './PermitFormContext';
+import { answeredLabels, elpIsolasi, usePermitLists } from './usePermitList';
 
 interface ElpFormProps { data: Record<string,unknown>; onChange: (d: Record<string,unknown>)=>void; }
-
-const CHECKLIST_ITEMS = [
-  'Breaker Mati',
-  'Racking out/Down Breaker',
-  'Shutters Terkunci + Nomor Padlock',
-  'Mengubah Main Isolator ke Keadaan Mati',
-  'C.B/Isolator Terkunci',
-  'Menghilangkan Sekring Utama',
-  'Memantau No. Voltase',
-  'Pembumian di Area Bilik',
-  'Pembumian Tambahan',
-  'Penghilangan Sekring Kendali',
-  'Padlock dan Taken terpasang',
-  'Tanda Peringatan Terpasang di Setiap Bilik',
-  'Sistem Penguncian Halon atau CO2',
-  'Isolasi Heater',
-  'Posisi dan Nomor Pembumian',
-];
 
 const Sec = ({title,children}:{title:string;children:React.ReactNode}) => (
   <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-3 sm:p-4 space-y-3 border border-gray-200 dark:border-gray-700">
@@ -47,7 +31,18 @@ export default function ElpForm({ data, onChange }: ElpFormProps) {
     fetch();
   }, []);
 
-
+  // The isolasi rows come from the database (Master Data > Kustomisasi Form).
+  const { mode } = usePermitFormAccess();
+  const lists = usePermitLists('elp', data, mode === 'fill');
+  const isolasiItems = lists.items('isolasi', answeredLabels(data, 'checklist_isolasi'));
+  const isolasiNote = lists.note('isolasi');
+  // Answers are stored by label in one object, as 'ya' or 'tidak'. Every answered
+  // row is written, so a document that still has the old per-row keys keeps its answers.
+  const setIsolasi = (item: string, value: 'ya' | 'tidak') => {
+    const n: Record<string, string> = {};
+    isolasiItems.forEach((label, idx) => { const v = elpIsolasi(data, label, idx); if (v) n[label] = v; });
+    u('checklist_isolasi', { ...n, [item]: value });
+  };
 
   return (
     <div className="space-y-4">
@@ -136,15 +131,19 @@ export default function ElpForm({ data, onChange }: ElpFormProps) {
                 </tr>
               </thead>
               <tbody>
-                {CHECKLIST_ITEMS.map((item, idx) => (
+                {isolasiNote ? (
+                  <tr>
+                    <td colSpan={4} className="border border-gray-200 dark:border-gray-600 px-2 py-1 text-xs text-gray-500 dark:text-gray-400">{isolasiNote}</td>
+                  </tr>
+                ) : isolasiItems.map((item, idx) => (
                   <tr key={idx}>
                     <td className="border border-gray-200 dark:border-gray-600 px-2 py-1 text-center text-xs text-gray-700 dark:text-gray-300">{idx + 1}</td>
                     <td className="border border-gray-200 dark:border-gray-600 px-2 py-1 text-xs text-gray-700 dark:text-gray-300">{item}</td>
                     <td className="border border-gray-200 dark:border-gray-600 px-2 py-1 text-center">
-                      <input type="radio" name={`checklist_${idx}`} checked={data[`checklist_${idx}`]===true} onChange={()=>u(`checklist_${idx}`,true)} className="text-blue-500" />
+                      <input type="radio" name={`checklist_${idx}`} checked={elpIsolasi(data, item, idx)==='ya'} onChange={()=>setIsolasi(item,'ya')} className="text-blue-500" />
                     </td>
                     <td className="border border-gray-200 dark:border-gray-600 px-2 py-1 text-center">
-                      <input type="radio" name={`checklist_${idx}`} checked={data[`checklist_${idx}`]===false} onChange={()=>u(`checklist_${idx}`,false)} className="text-blue-500" />
+                      <input type="radio" name={`checklist_${idx}`} checked={elpIsolasi(data, item, idx)==='tidak'} onChange={()=>setIsolasi(item,'tidak')} className="text-blue-500" />
                     </td>
                   </tr>
                 ))}
@@ -205,7 +204,7 @@ export default function ElpForm({ data, onChange }: ElpFormProps) {
         hardcodedFields={[
           'no_permit_elp','dept','tanggal','shift_kerja',
           'alat_isolasi','tag_no','sifat_pekerjaan','diminta_nama','diminta_jabatan','diminta_tt','diminta_tanggal',
-          'pj_elektrik_1','cb_isolasi_lokasi','tipe_isolasi',
+          'pj_elektrik_1','cb_isolasi_lokasi','tipe_isolasi','checklist_isolasi',
           'otorisasi_isolasi_nama','otorisasi_isolasi_paraf','otorisasi_isolasi_tanggal','otorisasi_isolasi_waktu',
         ]}
       />

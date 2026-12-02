@@ -88,7 +88,34 @@
             </tr>
         </table>
 
-        @php $od = $data->observation_data ?? []; @endphp
+        @php
+            $od = $data->observation_data ?? [];
+
+            // The categories this report was filled against. A report saved before
+            // that copy existed is drawn against today's categories.
+            $lists = !empty($od['_lists']) && is_array($od['_lists'])
+                ? $od['_lists']
+                : \App\Models\FormList::snapshot('safety_patrol');
+
+            // Data under a category that is in neither list stays on the print, titled by its key.
+            foreach ($od as $key => $value) {
+                if (strpos((string) $key, '_') !== 0 && !isset($lists[$key]) && is_array($value) && is_array($value['items'] ?? null)) {
+                    $lists[$key] = ['title' => str_replace('_', ' ', (string) $key), 'items' => []];
+                }
+            }
+
+            // What a category holds: label => ticked. Old rows may be plain strings.
+            $storedMarks = function ($cat) {
+                $marks = [];
+                foreach ((is_array($cat) && is_array($cat['items'] ?? null) ? $cat['items'] : []) as $stored) {
+                    $label = is_array($stored) ? ($stored['label'] ?? null) : $stored;
+                    if (is_string($label) && $label !== '' && !array_key_exists($label, $marks)) {
+                        $marks[$label] = !(is_array($stored) && ($stored['checked'] ?? true) === false);
+                    }
+                }
+                return $marks;
+            };
+        @endphp
 
         <!-- Main Grid Layout -->
         <table class="main-grid">
@@ -97,85 +124,29 @@
                 <td class="left-col">
                     <div class="checklist-title">Observation Checklist</div>
 
-                    <!-- Reactions of People -->
-                    <div class="checklist-box">
-                        <div style="font-weight: bold; font-size: 7.5px; border-bottom: 0.5px solid #000; padding-bottom: 2px; margin-bottom: 3px; text-transform: uppercase;">
-                            Reactions of People
-                        </div>
-                        @php $cat = $od['reactions_of_people'] ?? null; $items = $cat['items'] ?? []; @endphp
-                        @foreach(['Disiplin safety hanya karena atasan','Melakukan pekerjaan dengan sembrono, jika tidak ada atasan','Safety tidak menjadi bagian dari rutinitas pekerjaan','Berpura-pura melakukan pekerjaan dengan aman','Menghindari observator'] as $item)
-                            @php $isChecked = in_array($item, array_column($items, 'label')); @endphp
-                            <div class="checklist-item">
-                                <span class="chk-box {{ $isChecked ? 'checked' : 'unchecked' }}">{!! $isChecked ? '&#9746;' : '&#9744;' !!}</span>
-                                <span>{{ $item }}</span>
+                    @foreach(array_keys($lists) as $index => $key)
+                        @php
+                            $list = is_array($lists[$key]) ? $lists[$key] : [];
+                            $listItems = is_array($list['items'] ?? null) ? $list['items'] : [];
+                            $cat = is_array($od[$key] ?? null) ? $od[$key] : null;
+                            $marks = $storedMarks($cat);
+                            // Stored labels that are not in the list are printed after it
+                            $rows = array_merge($listItems, array_values(array_diff(array_map('strval', array_keys($marks)), $listItems)));
+                        @endphp
+                        <div class="checklist-box">
+                            <div style="font-weight: bold; font-size: 7.5px; border-bottom: 0.5px solid #000; padding-bottom: 2px; margin-bottom: 3px; text-transform: uppercase;">
+                                {{ chr(65 + $index) }}. {{ $list['title'] ?? $key }}
                             </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-
-                    <!-- PPE -->
-                    <div class="checklist-box">
-                        <div style="font-weight: bold; font-size: 7.5px; border-bottom: 0.5px solid #000; padding-bottom: 2px; margin-bottom: 3px; text-transform: uppercase;">
-                            PPE (Alat Pelindung Diri)
+                            @foreach($rows as $item)
+                                @php $isChecked = $marks[$item] ?? false; @endphp
+                                <div class="checklist-item">
+                                    <span class="chk-box {{ $isChecked ? 'checked' : 'unchecked' }}">{!! $isChecked ? '&#9746;' : '&#9744;' !!}</span>
+                                    <span>{{ $item }}</span>
+                                </div>
+                            @endforeach
+                            @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
                         </div>
-                        @php $cat = $od['ppe'] ?? null; $items = $cat['items'] ?? []; @endphp
-                        @foreach(['Tidak/Menggunakan Safety Shoes','Tidak/Menggunakan Helmet','Tidak/Menggunakan Ear plug/ear muff','Tidak/Menggunakan Face Shield','Tidak/Menggunakan Safety Harness','Tidak/Menggunakan Masker Debu/Masker Gas','Tidak/Menggunakan Sarung tangan'] as $item)
-                            @php $isChecked = in_array($item, array_column($items, 'label')); @endphp
-                            <div class="checklist-item">
-                                <span class="chk-box {{ $isChecked ? 'checked' : 'unchecked' }}">{!! $isChecked ? '&#9746;' : '&#9744;' !!}</span>
-                                <span>{{ $item }}</span>
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-
-                    <!-- Position of People -->
-                    <div class="checklist-box">
-                        <div style="font-weight: bold; font-size: 7.5px; border-bottom: 0.5px solid #000; padding-bottom: 2px; margin-bottom: 3px; text-transform: uppercase;">
-                            Position of People
-                        </div>
-                        @php $cat = $od['position_of_people'] ?? null; $items = $cat['items'] ?? []; @endphp
-                        @foreach(['Berada pada lokasi temperature/tegangan tinggi*','Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya*','Melakukan pekerjaan yg terlalu keras','Berada di antara/dalam objek yg tertutup/sumber bahaya*','Terlalu dekat dengan sumber api/bahaya'] as $item)
-                            @php $isChecked = in_array($item, array_column($items, 'label')); @endphp
-                            <div class="checklist-item">
-                                <span class="chk-box {{ $isChecked ? 'checked' : 'unchecked' }}">{!! $isChecked ? '&#9746;' : '&#9744;' !!}</span>
-                                <span>{{ $item }}</span>
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-
-                    <!-- Tools and Equipment -->
-                    <div class="checklist-box">
-                        <div style="font-weight: bold; font-size: 7.5px; border-bottom: 0.5px solid #000; padding-bottom: 2px; margin-bottom: 3px; text-transform: uppercase;">
-                            Tools and Equipment (Alat & Peralatan Kerja)
-                        </div>
-                        @php $cat = $od['tools_and_equipment'] ?? null; $items = $cat['items'] ?? []; @endphp
-                        @foreach(['Cara penggunaan alat kerja yg salah','Menggunakan Alat/peralatan yg salah','Tidak sesuai dengan prosedur yg berlaku','Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency'] as $item)
-                            @php $isChecked = in_array($item, array_column($items, 'label')); @endphp
-                            <div class="checklist-item">
-                                <span class="chk-box {{ $isChecked ? 'checked' : 'unchecked' }}">{!! $isChecked ? '&#9746;' : '&#9744;' !!}</span>
-                                <span>{{ $item }}</span>
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
-
-                    <!-- Procedure and Housekeeping -->
-                    <div class="checklist-box">
-                        <div style="font-weight: bold; font-size: 7.5px; border-bottom: 0.5px solid #000; padding-bottom: 2px; margin-bottom: 3px; text-transform: uppercase;">
-                            Procedure and Housekeeping
-                        </div>
-                        @php $cat = $od['procedure_housekeeping'] ?? null; $items = $cat['items'] ?? []; @endphp
-                        @foreach(['Tidak memiliki prosedure','Tidak mengetahui/memahami isi prosedure','Tidak melakukan sesuai dengan prosedur yg berlaku','Tidak perduli dengan kondisi housekeeping tempat kerja','Tempat kerja berantakan dan kotor'] as $item)
-                            @php $isChecked = in_array($item, array_column($items, 'label')); @endphp
-                            <div class="checklist-item">
-                                <span class="chk-box {{ $isChecked ? 'checked' : 'unchecked' }}">{!! $isChecked ? '&#9746;' : '&#9744;' !!}</span>
-                                <span>{{ $item }}</span>
-                            </div>
-                        @endforeach
-                        @if($cat['lainnya'] ?? null)<div class="cat-lainnya">Lainnya: {{ $cat['lainnya'] }}</div>@endif
-                    </div>
+                    @endforeach
                 </td>
 
                 <!-- Right Column Report Details -->

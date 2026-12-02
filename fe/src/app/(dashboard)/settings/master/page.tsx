@@ -5,17 +5,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { redirect } from 'next/navigation';
 import {
-  Database, Users, UserPlus, ShieldCheck, MapPin, List,
+  Database, Users, UserPlus, ShieldCheck, MapPin, List, SlidersHorizontal,
 } from 'lucide-react';
 import { getAccountRequestCounts } from '@/lib/api/accountRequests';
 import AccountRequestsTab from '@/components/settings/AccountRequestsTab';
+import FormCustomizationTab from '@/components/settings/FormCustomizationTab';
 import MasterUsersTab from '@/components/settings/MasterUsersTab';
 import MasterApdTab from '@/components/settings/MasterApdTab';
 import MasterLokasiTab from '@/components/settings/MasterLokasiTab';
 import MasterReferensiTab from '@/components/settings/MasterReferensiTab';
 
 // Employees are not kept here: they come from InTes and get an account on first login.
-type MasterSub = 'users' | 'permintaan' | 'apd' | 'lokasi' | 'referensi';
+type MasterSub = 'users' | 'permintaan' | 'apd' | 'lokasi' | 'referensi' | 'form';
 
 const masterSubTabs = [
   { key: 'users' as MasterSub, label: 'Users', icon: <Users size={16} /> },
@@ -23,6 +24,7 @@ const masterSubTabs = [
   { key: 'apd' as MasterSub, label: 'APD', icon: <ShieldCheck size={16} /> },
   { key: 'lokasi' as MasterSub, label: 'Lokasi', icon: <MapPin size={16} /> },
   { key: 'referensi' as MasterSub, label: 'Referensi', icon: <List size={16} /> },
+  { key: 'form' as MasterSub, label: 'Kustomisasi Form', icon: <SlidersHorizontal size={16} /> },
 ];
 
 export default function MasterDataPage() {
@@ -86,6 +88,7 @@ export default function MasterDataPage() {
           {activeMasterTab === 'apd' && <MasterApdTab />}
           {activeMasterTab === 'lokasi' && <MasterLokasiTab />}
           {activeMasterTab === 'referensi' && <MasterReferensiTab />}
+          {activeMasterTab === 'form' && <FormCustomizationTab />}
         </div>
       </div>
     </div>
