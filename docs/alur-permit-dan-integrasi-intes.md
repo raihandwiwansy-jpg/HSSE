@@ -194,7 +194,7 @@ php artisan db:seed --class=DemoDataPurgeSeeder   # hapus
 - Master data ikut diisi: 7 APD (stok tersedia, stok habis, kadaluarsa, lewat tanggal tetapi masih aktif, non-aktif), 7 Peralatan, 10 Bahaya, dan 5 Kategori Patrol.
 - `DemoInductionSeeder` (dijalankan otomatis di akhir `DemoDataSeeder`) mengisi 6 catatan Safety Induction, termasuk satu orang yang induction dua kali, dan 6 permintaan akun kontraktor: empat menunggu (induction berlaku, No. Reg tidak ditemukan, kedaluwarsa, milik orang lain), satu disetujui (`doni.kontraktor@demo.test`), satu ditolak. Seeder ini bisa dijalankan sendiri tanpa mengulang izin demo: `php artisan db:seed --class=DemoInductionSeeder`.
 - Data demo dikenali dari email `@demo.test`, lokasi dan master data berawalan `Demo - `, dan No. Reg induction berawalan `DEMO-`. Data lain tidak disentuh, baik saat dibuat ulang maupun dihapus.
-- Di container produksi: `docker exec -e DEMO_PASSWORD=... hsse-be-app php artisan db:seed --class=DemoDataSeeder --force`.
+- Di container produksi: `docker exec -u www-data -e DEMO_PASSWORD=... hsse-be-app php artisan db:seed --class=DemoDataSeeder --force`. Pakai `-u www-data`: container berjalan sebagai root, dan lampiran demo yang ditulis root membuat folder `storage/app/private/account-requests` tidak bisa ditulisi proses web, sehingga pendaftaran kontraktor gagal menyimpan lampiran. Bila terlanjur: `docker exec hsse-be-app chown -R www-data:www-data storage/app/private`.
 
 ## Menjalankan test
 
