@@ -96,6 +96,17 @@ Admin HSE mengubah isi form di Pengaturan > Master Data > **Kustomisasi Form**: 
 
 Laporan Safety Patrol atau Safety Behavior yang ditolak salah satu reviewer kembali menunggu review pihak itu setelah pelapor mengubah laporannya. Sebelumnya laporan seperti itu tertahan selamanya.
 
+### Cetakan izin: yang masih belum cocok dengan form
+
+Ditemukan saat checklist dipindah ke database (2 Desember 2026) dan belum diperbaiki. Semuanya di `fe/src/components/permit/PermitPrintView.tsx`: cetakan membaca kunci `detail_data` yang berbeda dari yang disimpan form, sehingga bagian itu tercetak kosong.
+
+- GWP: tanggal "Mengetahui Asisten HSSE" (`mengetahui_asisten_hse_tanggal`, form menyimpan `mengetahui_asisten_hsse_tanggal`).
+- HWP: baris persetujuan bagian C dan D (`persetujuan_c_asisten_*`, `persetujuan_d_manager_*`; form menyimpan `persetujuan_d_hsse_*`, `persetujuan_d_asisten_*`). Kolom "Wajib" dan teks bahaya lainnya tidak dicetak.
+- ELP: seluruh tabel persetujuan (`persetujuan_a_*` dst.; form menyimpan `elp_pj_*`, `elp_pemilik_*`, `elp_pemberi_*`, `elp_hsse_*`, `elp_asisten_*`, `elp_kasubag_*`).
+- EWP: gambar diperiksa oleh, tabel kewaspadaan (bagian D), dokumen pendukung, frekuensi gas test, tabel gas test, paraf pemilik, dan nama pemberi izin.
+- RWP dan WHP: checklist-nya ada di form tetapi tidak ada di cetakan.
+- LWP: hanya dua dari tujuh pertanyaan Ya/Tidak yang dicetak, dan jawaban "tidak" tercetak sebagai centang.
+
 ## Master data dari InTes dan yang dihapus dari menu
 
 - **Karyawan**: tab Karyawan dihapus. Karyawan berasal dari InTes dan mendapat akun saat pertama kali masuk. Angka karyawan di dashboard adalah jumlah karyawan aktif di InTes (`GET {PORTAL_API_URL}/api/sso/employees`); bila portal tidak bisa dihubungi, angkanya 0 dan dashboard tetap tampil.
