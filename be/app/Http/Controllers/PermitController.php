@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Location;
 use App\Models\LocationOwner;
+use App\Models\FormList;
 use App\Models\Permit;
 use App\Models\User;
 use App\Traits\ApiResponse;
@@ -182,9 +183,18 @@ class PermitController extends Controller
                 ? $this->signatureFields($permit)
                 : array_merge($permit->protectedFields(), $permit->isRoot() ? self::REQUEST_FIELDS : []);
             $incoming = array_diff_key($incoming, array_flip($locked));
+            // The copy of the checklists the form was filled against is the server's to write.
+            unset($incoming[FormList::SNAPSHOT_LISTS], $incoming[FormList::SNAPSHOT_FIELDS]);
 
             return DB::transaction(function () use ($permit, $incoming, $can, $user) {
-                $this->saveDetail($permit, array_merge($this->detailOf($permit), $incoming));
+                $detail = array_merge($this->detailOf($permit), $incoming);
+                // Taken when the pemohon fills the form, so the document keeps reading as it
+                // was filled after admin HSE changes a list. HSE completing its part later
+                // does not move it, unless the form never had one.
+                if ($can['fill_forms'] || !isset($detail[FormList::SNAPSHOT_LISTS])) {
+                    $detail = FormList::stamp($detail, $permit->jenis);
+                }
+                $this->saveDetail($permit, $detail);
 
                 if ($can['fill_forms']) {
                     $workflow = $permit->workflow_data ?? [];
@@ -344,6 +354,26 @@ class PermitController extends Controller
             }
 
             $hseData = $validated['hse_data'] ?? [];
+
+            // Every item of the verification list of every permit in the package has to be
+            // ticked. The lists themselves are kept with the answers, as they are today.
+            $ticked = is_array($hseData['checklist'] ?? null) ? $hseData['checklist'] : [];
+            $lists = [];
+            foreach (collect([$root])->merge($root->children) as $permit) {
+                $items = FormList::hseVerificationItems($permit->jenis);
+                $missing = array_diff($items, is_array($ticked[$permit->jenis] ?? null) ? $ticked[$permit->jenis] : []);
+                if ($missing) {
+                    abort(response()->json([
+                        'success' => false,
+                        'message' => 'Butir verifikasi HSSE untuk ' . strtoupper($permit->jenis) . ' belum lengkap: ' . implode('; ', $missing),
+                    ], 422));
+                }
+                $lists[$permit->jenis] = $items;
+                $ticked[$permit->jenis] = $items;
+            }
+            $hseData['checklist'] = $ticked;
+            $hseData['lists'] = $lists;
+
             $workflow = $root->workflow_data ?? [];
             $workflow['hse_verification'] = $hseData;
             $root->workflow_data = $workflow;

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\FormList;
 use App\Models\Location;
 use App\Models\Permit;
 use App\Models\User;
@@ -53,6 +54,16 @@ class PermitWorkflowTest extends TestCase
     {
         Sanctum::actingAs($user);
         return $this;
+    }
+
+    /** Every item HSE has to tick for the permits of a package. */
+    private function hseChecklist(int $id): array
+    {
+        $root = Permit::with('children')->findOrFail($id);
+
+        return collect([$root])->merge($root->children)
+            ->mapWithKeys(fn (Permit $permit) => [$permit->jenis => FormList::hseVerificationItems($permit->jenis)])
+            ->all();
     }
 
     private function jsaRows(): array
@@ -132,12 +143,13 @@ class PermitWorkflowTest extends TestCase
 
         $this->actAs($this->hse)->postJson("/api/permit/{$id}/hse-verify", [
             'decision' => 'approve',
-            'hse_data' => ['checklist' => ['gwp' => ['Persyaratan penerangan daerah kerja telah memenuhi standar/layak']]],
+            'hse_data' => ['checklist' => $this->hseChecklist($id)],
         ])->assertOk()->assertJsonPath('data.status', 'hse_approved');
 
         $detail = Permit::find($id)->detail->detail_data;
         $this->assertSame($this->hse->name, $detail['persetujuan_pemberi_izin_nama']);
-        $this->assertCount(1, $detail['checklist_hse']);
+        // Section C of the GWP shows everything HSE ticked.
+        $this->assertSame(FormList::hseVerificationItems('gwp'), $detail['checklist_hse']);
         $this->assertSame($this->hse->name, $hwp->fresh()->detail->detail_data['persetujuan_c_admin_nama']);
 
         // 5. Pemilik lokasi approves: the permit is in force.
@@ -203,7 +215,9 @@ class PermitWorkflowTest extends TestCase
     public function test_owner_returning_the_permit_voids_the_hse_approval()
     {
         $permit = $this->permitWithFormsSubmitted([]);
-        $this->actAs($this->hse)->postJson("/api/permit/{$permit->id}/hse-verify", ['decision' => 'approve'])->assertOk();
+        $this->actAs($this->hse)->postJson("/api/permit/{$permit->id}/hse-verify", [
+            'decision' => 'approve', 'hse_data' => ['checklist' => $this->hseChecklist($permit->id)],
+        ])->assertOk();
 
         $this->actAs($this->owner)->postJson("/api/permit/{$permit->id}/owner-approve", [
             'decision' => 'return', 'catatan' => 'Jadwal bentrok dengan produksi',
@@ -240,7 +254,9 @@ class PermitWorkflowTest extends TestCase
         $supervisor = User::factory()->create(['role' => 'supervisor']);
 
         $permit = $this->permitWithFormsSubmitted([]);
-        $this->actAs($this->hse)->postJson("/api/permit/{$permit->id}/hse-verify", ['decision' => 'approve'])->assertOk();
+        $this->actAs($this->hse)->postJson("/api/permit/{$permit->id}/hse-verify", [
+            'decision' => 'approve', 'hse_data' => ['checklist' => $this->hseChecklist($permit->id)],
+        ])->assertOk();
 
         $this->actAs($this->owner)->postJson("/api/permit/{$permit->id}/owner-approve", ['decision' => 'approve'])->assertStatus(403);
         $this->actAs($supervisor)->postJson("/api/permit/{$permit->id}/owner-approve", ['decision' => 'approve'])

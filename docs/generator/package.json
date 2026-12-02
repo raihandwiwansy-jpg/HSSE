@@ -1,0 +1,13 @@
+{
+  "name": "hsse-docs-generator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Builds docs/Alur-Izin-Kerja-MS-HSSE.docx from alur-proses.js",
+  "scripts": {
+    "build": "node alur-proses.js ../Alur-Izin-Kerja-MS-HSSE.docx"
+  },
+  "dependencies": {
+    "docx": "^9.16.2",
+    "jszip": "^3.10.2"
+  }
+}

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SafetyBehavior;
 use App\Traits\ApiResponse;
+use App\Models\FormList;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -62,9 +63,11 @@ class SafetyBehaviorController extends Controller
             'foto.*' => 'image|max:10240',
         ]);
 
-        $observationData = $validated['observation_data']
+        $observationData = !empty($validated['observation_data'])
             ? json_decode($validated['observation_data'], true)
             : null;
+        // The categories and extra fields the report was filled against stay with it.
+        $observationData = FormList::stamp(is_array($observationData) ? $observationData : [], 'safety_behavior');
 
         $data = [
             'user_id' => $request->user()->id,
@@ -142,8 +145,9 @@ class SafetyBehaviorController extends Controller
             'foto.*' => 'image|max:10240',
         ]);
 
-        if ($validated['observation_data']) {
-            $validated['observation_data'] = json_decode($validated['observation_data'], true);
+        if (!empty($validated['observation_data'])) {
+            $observationData = json_decode($validated['observation_data'], true);
+            $validated['observation_data'] = FormList::stamp(is_array($observationData) ? $observationData : [], 'safety_behavior');
         }
 
         $updateData = collect($validated)->except('foto')->toArray();
@@ -159,6 +163,14 @@ class SafetyBehaviorController extends Controller
                 $paths[] = $file->store('safety-behavior', 'public');
             }
             $updateData['foto'] = $paths;
+        }
+
+        // A report a reviewer sent back is looked at again once it has been changed:
+        // without this it would wait forever on a review that is already "rejected".
+        foreach (['audit_status', 'admin_status'] as $review) {
+            if ($behavior->{$review} === 'rejected') {
+                $behavior->{$review} = 'pending';
+            }
         }
 
         $behavior->update($updateData);
@@ -239,7 +251,7 @@ class SafetyBehaviorController extends Controller
             $behavior->audit_status = $statusToSet;
         }
 
-        if ($validated['catatan']) {
+        if (!empty($validated['catatan'])) {
             $behavior->catatan = $validated['catatan'];
         }
 

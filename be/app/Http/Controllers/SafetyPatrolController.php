@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SafetyPatrol;
 use App\Traits\ApiResponse;
+use App\Models\FormList;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -68,9 +69,11 @@ class SafetyPatrolController extends Controller
             'foto.*' => 'image|max:10240',
         ]);
 
-        $observationData = $validated['observation_data']
+        $observationData = !empty($validated['observation_data'])
             ? json_decode($validated['observation_data'], true)
             : null;
+        // The categories and extra fields the report was filled against stay with it.
+        $observationData = FormList::stamp(is_array($observationData) ? $observationData : [], 'safety_patrol');
 
         $data = [
             'user_id' => $request->user()->id,
@@ -150,8 +153,9 @@ class SafetyPatrolController extends Controller
             'foto.*' => 'image|max:10240',
         ]);
 
-        if ($validated['observation_data']) {
-            $validated['observation_data'] = json_decode($validated['observation_data'], true);
+        if (!empty($validated['observation_data'])) {
+            $observationData = json_decode($validated['observation_data'], true);
+            $validated['observation_data'] = FormList::stamp(is_array($observationData) ? $observationData : [], 'safety_patrol');
         }
 
         $updateData = collect($validated)->except('foto')->toArray();
@@ -167,6 +171,14 @@ class SafetyPatrolController extends Controller
                 $paths[] = $file->store('safety-patrol', 'public');
             }
             $updateData['foto'] = $paths;
+        }
+
+        // A report a reviewer sent back is looked at again once it has been changed:
+        // without this it would wait forever on a review that is already "rejected".
+        foreach (['audit_status', 'admin_status'] as $review) {
+            if ($patrol->{$review} === 'rejected') {
+                $patrol->{$review} = 'pending';
+            }
         }
 
         $patrol->update($updateData);
@@ -247,7 +259,7 @@ class SafetyPatrolController extends Controller
             $patrol->audit_status = $statusToSet;
         }
 
-        if ($validated['catatan']) {
+        if (!empty($validated['catatan'])) {
             $patrol->catatan = $validated['catatan'];
         }
 

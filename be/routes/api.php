@@ -8,6 +8,7 @@ use App\Http\Controllers\JsaController;
 use App\Http\Controllers\ApdController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\FormListController;
 use App\Http\Controllers\CseController;
 use App\Http\Controllers\HwpController;
 use App\Http\Controllers\WhpController;
@@ -67,6 +68,17 @@ Route::middleware('auth:sanctum')->group(function () {
     // Adding an option straight from a form dropdown. Who may add to which
     // list is decided in MasterDataController::storeOption.
     Route::post('/master-data/{type}/options', [MasterDataController::class, 'storeOption'])->middleware('throttle:30,1');
+
+    // Checklists of the forms. Everyone reads them; admin HSE changes them.
+    Route::get('/form-lists', [FormListController::class, 'index']);
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/form-lists/forms', [FormListController::class, 'forms']);
+        Route::post('/form-lists', [FormListController::class, 'store']);
+        Route::put('/form-lists/order', [FormListController::class, 'reorder']);
+        Route::put('/form-lists/{id}', [FormListController::class, 'update']);
+        Route::post('/form-lists/{id}/reset', [FormListController::class, 'reset']);
+        Route::delete('/form-lists/{id}', [FormListController::class, 'destroy']);
+    });
 
     // Master Permit Fields (admin only)
     Route::middleware('role:admin')->group(function () {

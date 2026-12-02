@@ -131,6 +131,35 @@ class SsoLoginTest extends TestCase
         }
     }
 
+    public function test_a_report_that_was_sent_back_is_reviewed_again_after_it_is_changed()
+    {
+        $report = ['tanggal' => '2026-12-02', 'lokasi' => 'Refinery', 'observation_data' => '{}'];
+
+        foreach (['safety-patrol', 'safety-behavior'] as $module) {
+            $reporter = User::factory()->create(['role' => 'user']);
+            $audit = User::factory()->create(['role' => 'audit']);
+            $admin = User::factory()->create(['role' => 'admin']);
+
+            Sanctum::actingAs($reporter);
+            $id = $this->postJson("/api/{$module}", $report)->assertCreated()->json('data.id');
+
+            Sanctum::actingAs($admin);
+            $this->postJson("/api/{$module}/{$id}/review", ['action' => 'approve'])->assertOk();
+            Sanctum::actingAs($audit);
+            $this->postJson("/api/{$module}/{$id}/review", ['action' => 'reject', 'catatan' => 'Lokasi temuan belum jelas'])
+                ->assertOk()->assertJsonPath('data.audit_status', 'rejected')->assertJsonPath('data.status', 'menunggu');
+
+            // The reporter changes the report: the review that sent it back opens again, the approval stays.
+            Sanctum::actingAs($reporter);
+            $this->putJson("/api/{$module}/{$id}", ['lokasi' => 'Refinery, dekat pompa P-101'])
+                ->assertOk()->assertJsonPath('data.audit_status', 'pending')->assertJsonPath('data.admin_status', 'approved');
+
+            Sanctum::actingAs($audit);
+            $this->postJson("/api/{$module}/{$id}/review", ['action' => 'approve'])
+                ->assertOk()->assertJsonPath('data.status', 'selesai');
+        }
+    }
+
     public function test_invalid_token_is_refused()
     {
         Http::fake(['portal.test/api/sso/verify' => Http::response(['success' => false, 'error' => 'Token tidak valid'], 400)]);

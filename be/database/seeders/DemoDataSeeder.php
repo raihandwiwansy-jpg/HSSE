@@ -6,6 +6,7 @@ use App\Http\Controllers\PermitController;
 use App\Http\Controllers\SafetyBehaviorController;
 use App\Http\Controllers\SafetyPatrolController;
 use App\Models\Apd;
+use App\Models\FormList;
 use App\Models\Location;
 use App\Models\MasterBahaya;
 use App\Models\MasterChecklist;
@@ -562,14 +563,9 @@ class DemoDataSeeder extends Seeder
 
         $payload = ['decision' => $decision, 'catatan' => $catatan];
         if ($decision === 'approve') {
-            // The GWP items are section C of the form, so the ticks show on the print.
-            $payload['hse_data'] = ['checklist' => ['gwp' => [
-                'Daerah kerja telah diperiksa dari kebocoran atau bahaya lain dan telah dipasang tanda-tanda yang benar termasuk arah angin',
-                'Semua tindakan pencegahan untuk bahaya listrik, steam, hidrolik dll telah diperiksa dan diberi label',
-                'Persyaratan penerangan daerah kerja telah memenuhi standar/layak',
-                'Memastikan tidak ada sumber api dekat bahan mudah terbakar',
-                'Memastikan tidak ada pelepasan bahan mudah terbakar dari pekerjaan lain di sekitar area kerja',
-            ]] + $permit->children->mapWithKeys(fn (Permit $child) => [$child->jenis => ['Diperiksa di lokasi']])->all()];
+            // HSE ticks every item of the verification list of each permit in the package.
+            $payload['hse_data'] = ['checklist' => collect([$permit])->merge($permit->children)
+                ->mapWithKeys(fn (Permit $p) => [$p->jenis => FormList::hseVerificationItems($p->jenis)])->all()];
         }
         if ($required !== null) {
             $payload['required_permits'] = $required;

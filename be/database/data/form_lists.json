@@ -1,0 +1,620 @@
+[
+  {
+    "form": "gwp",
+    "key": "checklist_pemohon",
+    "title": "Daftar Check untuk Pemohon Izin",
+    "items": [
+      "Peralatan telah dipisahkan/di kosongkan/dibersihkan dari bekas bahan mudah terbakar/gas",
+      "Peralatan telah dipasang label/memutus aliran listrik/mengunci dengan LOTO",
+      "Penutup main hole dan saluran pembuangan telah tertutup",
+      "Petugas operasi telah menggunakan/melengkapi APD yang diperlukan",
+      "Perlakuan lain yang dilakukan, sebutkan"
+    ]
+  },
+  {
+    "form": "gwp",
+    "key": "checklist_hse",
+    "title": "Daftar Check untuk HSSE",
+    "items": [
+      "Daerah kerja telah diperiksa dari kebocoran atau bahaya lain dan telah dipasang tanda-tanda yang benar termasuk arah angin",
+      "Semua tindakan pencegahan untuk bahaya listrik, steam, hidrolik dll telah diperiksa dan diberi label",
+      "Persyaratan penerangan daerah kerja telah memenuhi standar/layak",
+      "Memastikan tidak ada sumber api dekat bahan mudah terbakar",
+      "Memastikan tidak ada pelepasan bahan mudah terbakar dari pekerjaan lain di sekitar area kerja"
+    ],
+    "meta": {
+      "free_text_row": "Perlakuan lain yang dilakukan, sebutkan"
+    }
+  },
+  {
+    "form": "gwp",
+    "key": "ppe",
+    "title": "Peralatan Keamanan (APD)",
+    "items": [
+      "Helmet",
+      "Safety shoes",
+      "Seragam kerja",
+      "Masker",
+      "Safety Harness",
+      "Goggle",
+      "Sarung tangan",
+      "Safety Boots",
+      "Ear plug",
+      "Ear Muff"
+    ]
+  },
+  {
+    "form": "hwp",
+    "key": "bahaya_1",
+    "title": "Analisa Bahaya Terkait, kolom 1",
+    "items": [
+      "Flames/Welding/Percikan Api (Sparks)",
+      "Produk Mudah Terbakar (Flammable products)",
+      "Spontaneous Fire/Ignition",
+      "CO, H2O, Asphyxia/Intoxication",
+      "Toxic/Produk Korosif",
+      "Gas/Cairan dalam wadah bertekanan",
+      "Isolasi dengan blind flange sederhana",
+      "Lainnya"
+    ]
+  },
+  {
+    "form": "hwp",
+    "key": "bahaya_2",
+    "title": "Analisa Bahaya Terkait, kolom 2",
+    "items": [
+      "Terdapat Area Kerja yang Berdekatan",
+      "Penghilangan Kisi/Pegangan Tangan",
+      "Area dibawah Resiko Spesifik",
+      "Kebisingan",
+      "Radiasi",
+      "Keberadaan Kabel/Pipa",
+      "Peralatan Bertegangan",
+      "Panel Bertegangan",
+      "Temperatur Tinggi/Rendah",
+      "Bahaya Biologi"
+    ]
+  },
+  {
+    "form": "hwp",
+    "key": "bahaya_3",
+    "title": "Analisa Bahaya Terkait, kolom 3",
+    "items": [
+      "Bagian Bergerak/Berputar",
+      "Kondisi Cuaca",
+      "Bekerja dengan Alat Berat",
+      "Pengangkatan Kritis (Lifting/Rigging Plan)",
+      "Bekerja dekat Pinggiran Air",
+      "Bekerja didalam Galian",
+      "Area Terbatas",
+      "Bekerja Pada Ketinggian (>1.8m)",
+      "Bekerja pada Temporary Platform",
+      "Memerlukan Scaffolding Tube >3m"
+    ]
+  },
+  {
+    "form": "hwp",
+    "key": "ppe",
+    "title": "Alat Pelindung Pribadi (PPE)",
+    "items": [
+      "Safety shoes",
+      "Helmet",
+      "Safety Glasses",
+      "High Reflective Vest",
+      "Pakaian Lengan Panjang",
+      "PVC Gloves",
+      "SCBA",
+      "Dust Mask",
+      "Face Shield",
+      "Alat Pelindung Pendengaran",
+      "Full Body Overall",
+      "Pakaian Overall untuk Chemicals",
+      "Full Body Harness",
+      "Life Lines",
+      "Life Jacket",
+      "Individual Gas Tester",
+      "Goggles",
+      "Welding Mask",
+      "HEPA Mask",
+      "*PPE Khusus (Katun, Antistatik)"
+    ],
+    "meta": {
+      "wajib": 6
+    }
+  },
+  {
+    "form": "hwp",
+    "key": "peralatan_lain",
+    "title": "Peralatan Lainnya",
+    "items": [
+      "Fire Fighting Equipment",
+      "Peralatan Emergency",
+      "Penerangan Tambahan Temporary",
+      "Tersedia Akses Jalan",
+      "Safety Sign/Barikade",
+      "Alat Komunikasi untuk Keamanan",
+      "Selimut Api/Fire Blanket",
+      "PPE Khusus Untuk Area Spesifik"
+    ],
+    "meta": {
+      "wajib": 4
+    }
+  },
+  {
+    "form": "hwp",
+    "key": "persyaratan_lain",
+    "title": "Persyaratan Lainnya",
+    "items": [
+      "Diperlukan Fire Watchman",
+      "Pengujian Gas",
+      "Pengujian Gas Secara Kontinyu",
+      "Peralatan Penekan/Pembuang Udara",
+      "Berventilasi Alami/Mekanik",
+      "Peralatan Penguras",
+      "Pemurnian Gas Inert",
+      "Monitoring HSSE Permanen",
+      "Larangan Bekerja Sendirian",
+      "Isolasi Elektrikal/Lock-Out",
+      "Isolasi Mekanikal/Lock-Out",
+      "Area Bebas Bahan Mudah Terbakar",
+      "Pemantauan Area Masuk/Entry Watch",
+      "Monitoring Permanen (Ruang Terbatas)"
+    ]
+  },
+  {
+    "form": "cse",
+    "key": "persyaratan",
+    "title": "Persyaratan (diisi Pemberi Izin)",
+    "items": [
+      "Semua ketentuan dan persyaratan sesuai Izin Kerja terkait",
+      "Pengawasan Area Masuk",
+      "Alat PPE dan/atau pakaian khusus",
+      "Alat pelindung pernapasan",
+      "Tanda larangan sebagai barikade area kerja",
+      "Rencana penyelamatan telah disiapkan",
+      "Pencahayaan, Ventilasi",
+      "Isolasi/Peralatan pengaman (LOTO)",
+      "Lainnya"
+    ]
+  },
+  {
+    "form": "elp",
+    "key": "isolasi",
+    "title": "Isolasi Checklist",
+    "items": [
+      "Breaker Mati",
+      "Racking out/Down Breaker",
+      "Shutters Terkunci + Nomor Padlock",
+      "Mengubah Main Isolator ke Keadaan Mati",
+      "C.B/Isolator Terkunci",
+      "Menghilangkan Sekring Utama",
+      "Memantau No. Voltase",
+      "Pembumian di Area Bilik",
+      "Pembumian Tambahan",
+      "Penghilangan Sekring Kendali",
+      "Padlock dan Taken terpasang",
+      "Tanda Peringatan Terpasang di Setiap Bilik",
+      "Sistem Penguncian Halon atau CO2",
+      "Isolasi Heater",
+      "Posisi dan Nomor Pembumian"
+    ]
+  },
+  {
+    "form": "ewp",
+    "key": "bahaya",
+    "title": "Bahaya-Bahaya Terkait",
+    "items": [
+      "Power Cables",
+      "Proses Piping",
+      "Communication Cable",
+      "Flooding/Banjir",
+      "Cave-in Potential/Potensi Terjebak",
+      "Bahan Mudah Terbakar/Beracun",
+      "Vehicular Traffic/Lalu Lintas Kendaraan",
+      "Noise/Kebisingan",
+      "Pengrusakan Alat/Pondasi",
+      "Sewer/Drainage Pipe Work",
+      "Efek Getaran Akibat Penggalian",
+      "Terlampir Plot Plan Lokasi Pekerjaan"
+    ]
+  },
+  {
+    "form": "rwp",
+    "key": "checklist",
+    "title": "Checklist Radiografi",
+    "items": [
+      "Plot Layout Lokasi Radiografi",
+      "Peralatan Listrik/Intrinsik Aman",
+      "Entri Kendaraan/Penggunaan Mesin",
+      "Pekerjaan Pada Peralatan Bertegangan",
+      "Penggunaan Alat Listrik/Pneumatik/Buffing",
+      "Lainnya"
+    ]
+  },
+  {
+    "form": "rwp",
+    "key": "bahaya_radiasi",
+    "title": "Identifikasi Potensi Bahaya",
+    "items": [
+      "Radiasi",
+      "Material Beracun",
+      "Paparan Bahan Kimia",
+      "Bahaya Listrik",
+      "Udara Berbahaya/Beracun",
+      "Kontak dengan Panas/Dingin",
+      "Pandangan Terbatas",
+      "Penyimpanan Energi/Area Bertekanan",
+      "Bahan Piroforik",
+      "Kemudahan Akses",
+      "Pergerakan Mesin",
+      "Jalan Keluar/Masuk",
+      "Material Terperangkap",
+      "Ventilasi Buruk",
+      "Ruang Terbatas",
+      "Terpeleset/Tersandung",
+      "Potensi Terjatuh",
+      "Api/Percikan",
+      "Hilang Kesadaran",
+      "Kebisingan",
+      "Lainnya"
+    ]
+  },
+  {
+    "form": "rwp",
+    "key": "pencegahan",
+    "title": "Identifikasi Pencegahan yang Diperlukan",
+    "items": [
+      "Pemberitahuan ke Grup Lain",
+      "Pemberitahuan CCR & TL/ATL",
+      "Penggunaan Scaffolding",
+      "Life Line",
+      "Penerangan Tambahan",
+      "Safety Harness",
+      "Sarung Tangan Kulit",
+      "Proteksi Pendengaran",
+      "Ruang Terbatas",
+      "Permit Masuk",
+      "Klip Beracun"
+    ]
+  },
+  {
+    "form": "rwp",
+    "key": "ppe",
+    "title": "PPE",
+    "items": [
+      "Goggles/Face Shield",
+      "Disposable Coverall",
+      "Survey Badge",
+      "Survey Meter",
+      "Dosimeter",
+      "Lainnya"
+    ]
+  },
+  {
+    "form": "whp",
+    "key": "checklist",
+    "title": "Checklist Bekerja pada Ketinggian",
+    "items": [
+      "Diketahui dimana area masuk dan keluar untuk pekerjaan pada ketinggian",
+      "Barikade dan tanda peringatan dipasang disekitar area kerja",
+      "Drop Zone didirikan, lengkap dengan barikade dan tanda peringatan"
+    ],
+    "meta": {
+      "legacy_keys": {
+        "area_masuk_keluar": "Diketahui dimana area masuk dan keluar untuk pekerjaan pada ketinggian",
+        "barikade": "Barikade dan tanda peringatan dipasang disekitar area kerja",
+        "drop_zone": "Drop Zone didirikan, lengkap dengan barikade dan tanda peringatan"
+      }
+    }
+  },
+  {
+    "form": "whp",
+    "key": "pengamat",
+    "title": "Pengamat Safety",
+    "items": [
+      "Pengamat Safety telah dikerahkan di area yang diperlukan"
+    ],
+    "meta": {
+      "legacy_keys": {
+        "pengamat_safety": "Pengamat Safety telah dikerahkan di area yang diperlukan"
+      }
+    }
+  },
+  {
+    "form": "whp",
+    "key": "inspeksi",
+    "title": "Inspeksi Peralatan",
+    "items": [
+      "Peralatan akses kerja pada ketinggian diinspeksi dan diberi tag (Kode warna)",
+      "Peralatan keselamatan kerja pada ketinggian diinspeksi dan diberi tag",
+      "Anchor Point permanen sesuai jenis pekerjaan, memiliki papan informasi, diinspeksi dan diberi tag"
+    ],
+    "meta": {
+      "legacy_keys": {
+        "peralatan_akses_inspeksi": "Peralatan akses kerja pada ketinggian diinspeksi dan diberi tag (Kode warna)",
+        "peralatan_keselamatan_inspeksi": "Peralatan keselamatan kerja pada ketinggian diinspeksi dan diberi tag",
+        "anchor_point_permanen": "Anchor Point permanen sesuai jenis pekerjaan, memiliki papan informasi, diinspeksi dan diberi tag"
+      }
+    }
+  },
+  {
+    "form": "whp",
+    "key": "rencana",
+    "title": "Rencana Penyelamatan",
+    "items": [
+      "Pekerja menggunakan safety harness saat pekerjaan",
+      "Penilaian risiko menunjukkan risiko rendah terhadap ketinggian"
+    ],
+    "meta": {
+      "legacy_keys": {
+        "safety_harness": "Pekerja menggunakan safety harness saat pekerjaan",
+        "penilaian_risiko_rendah": "Penilaian risiko menunjukkan risiko rendah terhadap ketinggian"
+      }
+    }
+  },
+  {
+    "form": "hse_verification",
+    "key": "hwp",
+    "title": "Verifikasi Keselamatan Kerja Panas",
+    "items": [
+      "Area kerja telah diperiksa dan aman untuk hot work",
+      "Fire fighting equipment tersedia dan berfungsi",
+      "Gas testing telah dilakukan dan hasilnya aman",
+      "Fire watchman telah ditugaskan",
+      "Peralatan PPE lengkap untuk pekerjaan hot work",
+      "Barikade dan tanda peringatan terpasang"
+    ]
+  },
+  {
+    "form": "hse_verification",
+    "key": "cse",
+    "title": "Verifikasi Ruang Terbatas",
+    "items": [
+      "Gas testing telah dilakukan dan hasilnya aman",
+      "Ventilasi dan pencahayaan memadai",
+      "Rescuer dan rescue plan telah disiapkan",
+      "PPE lengkap termasuk SCBA tersedia",
+      "Daftar orang yang masuk telah tercatat",
+      "Alat komunikasi tersedia"
+    ]
+  },
+  {
+    "form": "hse_verification",
+    "key": "elp",
+    "title": "Verifikasi Isolasi Elektrikal",
+    "items": [
+      "Semua isolasi telah terverifikasi dan terkunci (LOTO)",
+      "Lock dan tag telah terpasang dengan benar",
+      "Tanda peringatan terpasang di setiap bilik",
+      "Voltase telah dipastikan nol sebelum bekerja",
+      "Pembumian telah dilakukan dengan benar"
+    ]
+  },
+  {
+    "form": "hse_verification",
+    "key": "ewp",
+    "title": "Verifikasi Penggalian",
+    "items": [
+      "Fasilitas bawah tanah telah teridentifikasi",
+      "Barikade dan tanda peringatan terpasang",
+      "Shoring/trench shield tersedia jika diperlukan",
+      "Gas testing telah dilakukan",
+      "Standby man telah ditugaskan"
+    ]
+  },
+  {
+    "form": "hse_verification",
+    "key": "lwp",
+    "title": "Verifikasi Critical Lifting",
+    "items": [
+      "Sertifikat crane masih berlaku",
+      "SIO operator crane valid",
+      "Load calculation benar dan tidak melebihi 80% kapasitas",
+      "Rigging equipment dalam kondisi baik",
+      "Area lifting telah dibersihkan dan diamankan"
+    ]
+  },
+  {
+    "form": "hse_verification",
+    "key": "rwp",
+    "title": "Verifikasi Radiografi",
+    "items": [
+      "Sertifikat BATAN operator valid",
+      "Barikade radiasi terpasang dengan benar",
+      "Survey meter dan dosimeter berfungsi",
+      "Area kerja telah diinspeksi",
+      "Semua pihak terkait telah diberitahu"
+    ]
+  },
+  {
+    "form": "hse_verification",
+    "key": "whp",
+    "title": "Verifikasi Kerja Ketinggian",
+    "items": [
+      "Safety harness dalam kondisi baik dan valid",
+      "Anchor point telah terverifikasi",
+      "Fall protection equipment lengkap",
+      "Drop zone telah ditentukan dan ditandai",
+      "Rescue plan telah disiapkan",
+      "Scaffolding/platform telah diinspeksi"
+    ]
+  },
+  {
+    "form": "safety_patrol",
+    "key": "reactions_of_people",
+    "title": "Reactions of People",
+    "items": [
+      "Disiplin safety hanya karena atasan",
+      "Melakukan pekerjaan dengan sembrono, jika tidak ada atasan",
+      "Safety tidak menjadi bagian dari rutinitas pekerjaan",
+      "Berpura-pura melakukan pekerjaan dengan aman",
+      "Menghindari observator"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_patrol",
+    "key": "ppe",
+    "title": "PPE (Alat Pelindung Diri)",
+    "items": [
+      "Tidak/Menggunakan Safety Shoes",
+      "Tidak/Menggunakan Helmet",
+      "Tidak/Menggunakan Ear plug/ear muff",
+      "Tidak/Menggunakan Face Shield",
+      "Tidak/Menggunakan Safety Harness",
+      "Tidak/Menggunakan Masker Debu/Masker Gas",
+      "Tidak/Menggunakan Sarung tangan"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_patrol",
+    "key": "position_of_people",
+    "title": "Position of People",
+    "items": [
+      "Berada pada lokasi temperature/tegangan tinggi",
+      "Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya",
+      "Melakukan pekerjaan yg terlalu keras",
+      "Berada di antara/dalam objek yg tertutup/sumber bahaya",
+      "Terlalu dekat dengan sumber api/bahaya"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_patrol",
+    "key": "tools_and_equipment",
+    "title": "Tools and Equipment",
+    "items": [
+      "Cara penggunaan alat kerja yg salah",
+      "Menggunakan Alat/peralatan yg salah",
+      "Tidak sesuai dengan prosedur yg berlaku",
+      "Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_patrol",
+    "key": "procedure_housekeeping",
+    "title": "Procedure and Housekeeping",
+    "items": [
+      "Tidak memiliki prosedure",
+      "Tidak mengetahui/memahami isi prosedure",
+      "Tidak melakukan sesuai dengan prosedur yg berlaku",
+      "Tidak perduli dengan kondisi housekeeping tempat kerja",
+      "Tempat kerja berantakan dan kotor"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_behavior",
+    "key": "ppe",
+    "title": "PPE (Personal Protection Equipment)",
+    "items": [
+      "Tidak/Menggunakan Safety Shoes",
+      "Tidak/Menggunakan Helmet",
+      "Tidak/Menggunakan Tali dagu",
+      "Tidak/Menggunakan Ear plug/ear muff",
+      "Tidak/Menggunakan Face Shield",
+      "Tidak/Menggunakan Safety Harness",
+      "Tidak/Menggunakan Masker Debu/Masker Gas",
+      "Tidak/Menggunakan Sarung tangan",
+      "Tidak/Menggunakan APD yg sudah dipersyaratkan"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_behavior",
+    "key": "position_of_people",
+    "title": "Position Of People (Posisi Kerja Orang)",
+    "items": [
+      "Berada pada lokasi temperature/tegangan tinggi*",
+      "Terhirup/Tertelan/Terserap oleh bahan kimia/berbahaya*",
+      "Melakukan pekerjaan yg terlalu keras",
+      "Berada di antara/dalam objek yg tertutup/sumber bahaya*",
+      "Terlalu dekat dengan sumber api/bahaya"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_behavior",
+    "key": "tools_and_equipment",
+    "title": "Tools and Equipment",
+    "items": [
+      "Cara penggunaan alat kerja yg salah",
+      "Menggunakan Alat/peralatan yg salah",
+      "Tidak sesuai dengan prosedur yg berlaku",
+      "Mesin/peralatan yg digunakan dalam kondisi abnormal/emergency"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_behavior",
+    "key": "housekeeping",
+    "title": "Housekeeping",
+    "items": [
+      "Sampah berserakan / Sampah dikumpulkan Rapi",
+      "Tidak /Banyak debu diarea kerja",
+      "Tidak melakukan sesuai dengan prosedur yg berlaku",
+      "Tidak perduli dengan kondisi housekeeping tempat kerja",
+      "Tidak/Tempat kerja berantakan dan kotor"
+    ],
+    "meta": {
+      "lainnya": false
+    }
+  },
+  {
+    "form": "safety_behavior",
+    "key": "environment",
+    "title": "Environment",
+    "items": [
+      "Tidak/Mencegah tumpahan kimia/limbah",
+      "Tidak/Melakukan pembersihan tumpahan",
+      "Tidak/ Menangani tumpahan"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_behavior",
+    "key": "nearmiss",
+    "title": "Nearmiss (Hampir Celaka)",
+    "items": [
+      "Hampir kena timpa benda lain",
+      "Hampir terjatuh ke dalam lubang terbuka",
+      "Hampir masuk kedalam mesin produksi"
+    ],
+    "meta": {
+      "lainnya": true
+    }
+  },
+  {
+    "form": "safety_behavior",
+    "key": "swa",
+    "title": "SWA (Stop Work Authority)",
+    "items": [
+      "Bekerja tidak mengunakan Prosedur",
+      "Membahayakan pekerja / mesin/Equipment",
+      "Terkena tumpahan bahan kimia"
+    ],
+    "meta": {
+      "lainnya": false
+    }
+  }
+]

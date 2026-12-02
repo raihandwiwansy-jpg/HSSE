@@ -38,3 +38,6 @@ fe/*.log
 fe/.vercel/
 fe/.cache/
 fe/.turbo/
+
+# Document generator (docs/generator)
+docs/generator/node_modules/
