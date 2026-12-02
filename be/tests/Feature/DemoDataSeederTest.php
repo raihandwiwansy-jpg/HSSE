@@ -2,18 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Models\AccountRequest;
 use App\Models\Apd;
 use App\Models\Location;
 use App\Models\MasterBahaya;
-use App\Models\MasterDepartemen;
 use App\Models\MasterPersonil;
 use App\Models\Permit;
+use App\Models\SafetyInduction;
 use App\Models\SafetyBehavior;
 use App\Models\SafetyPatrol;
 use App\Models\User;
 use Database\Seeders\DemoDataPurgeSeeder;
 use Database\Seeders\DemoDataSeeder;
+use Database\Seeders\DemoInductionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -34,6 +37,13 @@ class DemoDataSeederTest extends TestCase
         'completed' => 2,
         'rejected' => 3,
     ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Demo account requests come with attachments.
+        Storage::fake(AccountRequest::DISK);
+    }
 
     private function demoRoots()
     {
@@ -129,6 +139,10 @@ class DemoDataSeederTest extends TestCase
 
         foreach ([SafetyPatrol::class, SafetyBehavior::class] as $model) {
             $states = $model::all()->map(fn ($r) => "{$r->status}/{$r->audit_status}/{$r->admin_status}")->sort()->values()->all();
+            if ($model === SafetyBehavior::class) {
+                // One of the observations is a contractor's.
+                $this->assertSame(1, $model::whereIn('user_id', User::where('tipe_akun', 'kontraktor')->pluck('id'))->count());
+            }
             $this->assertSame([
                 'menunggu/approved/pending',
                 'menunggu/pending/approved',
@@ -141,8 +155,6 @@ class DemoDataSeederTest extends TestCase
 
     public function test_it_seeds_apd_and_the_reference_lists()
     {
-        $maintenance = MasterDepartemen::create(['nama' => 'Maintenance']);
-
         $this->seed(DemoDataSeeder::class);
 
         // Every master table the seeder knows about gets rows, all marked as demo.
@@ -162,13 +174,12 @@ class DemoDataSeederTest extends TestCase
         $this->getJson('/api/apd?per_page=50')->assertOk()->assertJsonCount(Apd::count(), 'data');
 
         // The reference lists are served to the dropdowns that read them.
-        foreach (['personil', 'peralatan', 'bahaya', 'risiko', 'checklist', 'kategori-patrol', 'apd'] as $type) {
+        foreach (['peralatan', 'bahaya', 'kategori-patrol', 'apd'] as $type) {
             $this->assertNotEmpty($this->getJson("/api/master-data/{$type}")->assertOk()->json('data'), $type);
         }
 
-        // Personil is linked to a department that already exists, and only then.
-        $this->assertSame(2, MasterPersonil::where('departemen_id', $maintenance->id)->count());
-        $this->assertSame(4, MasterPersonil::whereNull('departemen_id')->count());
+        // Lists that left the menu are not filled any more.
+        $this->assertSame(0, MasterPersonil::count());
 
         // Every hazard type the demo JSA picked is an option of the Bahaya dropdown.
         $options = MasterBahaya::pluck('nama')->all();
@@ -209,18 +220,76 @@ class DemoDataSeederTest extends TestCase
         $this->getJson("/api/permit/{$permit->id}")->assertOk()->assertJsonPath('data.abilities.owner_approve', true);
     }
 
+    public function test_it_seeds_induction_records_and_account_requests_in_every_state()
+    {
+        $this->seed(DemoDataSeeder::class);
+
+        // The register: in force, running out soon, and run out.
+        $this->assertSame(
+            ['berlaku', 'kedaluwarsa', 'segera_habis'],
+            SafetyInduction::all()->pluck('status')->unique()->sort()->values()->all()
+        );
+
+        Sanctum::actingAs(User::where('email', 'hse@demo.test')->first());
+
+        // One person was inducted twice: the register says which number was the 1st and the 2nd.
+        $history = $this->getJson('/api/safety-inductions/history/9999010101900001')->assertOk()->json('data');
+        $this->assertSame([1, 2], array_column($history, 'urutan'));
+        $this->assertSame(['kedaluwarsa', 'berlaku'], array_column($history, 'status'));
+        $this->assertNotSame($history[0]['no_reg'], $history[1]['no_reg']);
+
+        // Requests waiting for a decision, one for each thing the induction check can say.
+        $waiting = collect($this->getJson('/api/account-requests?status=pending')->assertOk()->json('data'));
+        $this->assertSame(
+            ['expired', 'nik_mismatch', 'not_found', 'valid'],
+            $waiting->pluck('induction_state')->sort()->values()->all()
+        );
+        $this->getJson('/api/account-requests/counts')->assertOk()
+            ->assertJsonPath('data.pending', 4)->assertJsonPath('data.approved', 1)->assertJsonPath('data.rejected', 1);
+
+        // The accepted request became a contractor account that can log in.
+        $this->postJson('/api/login', ['email' => 'doni.kontraktor@demo.test', 'password' => 'demo12345'])
+            ->assertOk()
+            ->assertJsonPath('data.user.tipe_akun', 'kontraktor')
+            ->assertJsonPath('data.user.perusahaan', 'CV Karya Mandiri');
+
+        // The declined one tells the contractor why.
+        $declined = AccountRequest::where('status', 'rejected')->first();
+        $this->postJson('/api/account-requests/status', ['request_number' => $declined->request_number, 'email' => $declined->email])
+            ->assertOk()->assertJsonPath('data.status', 'rejected')->assertJsonPath('data.alasan_tolak', $declined->alasan_tolak);
+        $this->assertNotEmpty($declined->alasan_tolak);
+    }
+
     public function test_it_can_be_run_again_and_removed()
     {
         $real = User::factory()->create(['email' => 'nyata@inl.co.id']);
         $realLocation = Location::create(['name' => 'Refinery']);
         $realHazard = MasterBahaya::create(['nama' => 'Mekanis']);
         $realApd = Apd::create(['kode' => 'APD-0001', 'nama' => 'Helm Proyek Kuning', 'stok' => 50, 'satuan' => 'Pcs']);
+        $realInduction = SafetyInduction::create([
+            'no_reg' => '112/INL/ID-SI/VII/2025', 'nama' => 'Supiyanto', 'nik' => '1208232712800003', 'kontraktor' => 'SPSI',
+            'tanggal_induction' => '2025-07-17', 'berlaku_sampai' => '2026-01-18',
+        ]);
+        // A demo row of a list that has since left the menu, from an earlier run.
+        MasterPersonil::create(['nama' => DemoDataSeeder::MASTER_PREFIX . 'Rahmat Hidayat']);
 
         $this->seed(DemoDataSeeder::class);
         $this->seed(DemoDataSeeder::class);
 
         $this->assertSame(23, $this->demoRoots()->count());
-        $this->assertSame(8, User::where('email', 'like', '%' . DemoDataSeeder::EMAIL_DOMAIN)->count());
+        // Eight role accounts, and the contractor whose account request was accepted.
+        $this->assertSame(9, User::where('email', 'like', '%' . DemoDataSeeder::EMAIL_DOMAIN)->count());
+        $this->assertSame(6, AccountRequest::count());
+        $this->assertSame(7, SafetyInduction::count());
+        $this->assertCount(7, Storage::disk(AccountRequest::DISK)->allFiles());
+
+        // The induction demo can be redone on its own without touching the permits.
+        $permitIds = $this->demoRoots()->pluck('id')->all();
+        $this->seed(DemoInductionSeeder::class);
+        $this->assertSame($permitIds, $this->demoRoots()->pluck('id')->all());
+        $this->assertSame(9, User::where('email', 'like', '%' . DemoDataSeeder::EMAIL_DOMAIN)->count());
+        $this->assertSame(6, AccountRequest::count());
+        $this->assertSame(7, SafetyInduction::count());
         $this->assertSame(3, Location::where('name', 'like', DemoDataSeeder::LOCATION_PREFIX . '%')->count());
         $this->assertSame(5, SafetyPatrol::count());
         // Running twice does not double the master data.
@@ -241,6 +310,10 @@ class DemoDataSeederTest extends TestCase
         }
         $this->assertNotNull($realHazard->fresh());
         $this->assertNotNull($realApd->fresh());
+        $this->assertSame(0, MasterPersonil::count());
+        $this->assertSame(0, AccountRequest::count());
+        $this->assertSame([$realInduction->id], SafetyInduction::pluck('id')->all());
+        $this->assertSame([], Storage::disk(AccountRequest::DISK)->allFiles());
         $this->assertCount(0, $realLocation->owners);
     }
 

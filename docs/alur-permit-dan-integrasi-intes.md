@@ -7,13 +7,13 @@ Dokumen ini menjelaskan alur izin kerja di MS-HSSE setelah perubahan 1 Desember 
 | Pengguna | Cara masuk | Akun dibuat oleh |
 |---|---|---|
 | Karyawan | Klik aplikasi HSSE di portal InTes | Otomatis saat pertama kali masuk, role `user` |
-| Kontraktor | Halaman `/login` dengan email dan password | Admin HSE, di Pengaturan > Master Data > Users |
+| Kontraktor | Halaman `/login` dengan email dan password | Kontraktor mendaftar sendiri di `/register`, lalu Admin HSE menyetujui. Admin HSE juga bisa membuatkan akun di Pengaturan > Master Data > Users |
 
 - Portal InTes membuka HSSE dengan `?token=...&appId=...`. Frontend meneruskannya ke `/sso/verify`, lalu backend memverifikasi token ke `POST {PORTAL_API_URL}/api/sso/verify`.
 - Akun lama dengan email yang sama dengan akun InTes otomatis tertaut saat login SSO pertama. Role yang sudah diatur di HSSE tidak berubah.
 - Role (`admin`, `supervisor`, `audit`, `kasubag`) tetap diatur di HSSE, bukan di InTes.
 - Akun kontraktor selalu ber-role `user` dan menyimpan nama perusahaan. Akun bisa dinonaktifkan tanpa dihapus.
-- Pendaftaran mandiri (`POST /api/register`) dihapus.
+- Pendaftaran terbuka (`POST /api/register`) dihapus. Kontraktor mendaftar lewat permintaan akun yang harus disetujui Admin HSE (lihat Registrasi akun kontraktor).
 - Reset password hanya lewat Admin HSE (Users > Edit, isi kolom Password). Sesi lama akun itu langsung berakhir. Fitur lupa password dengan OTP dihapus.
 
 Versi ringkas untuk pengguna ada di `Alur-Izin-Kerja-MS-HSSE.docx`.
@@ -24,23 +24,68 @@ Setiap lokasi di Pengaturan > Master Data > Lokasi bisa punya satu atau beberapa
 
 Lokasi yang belum punya pemilik lokasi disetujui oleh pengguna ber-role `supervisor`, supaya izin tidak macet.
 
+Satu lokasi boleh punya beberapa pemilik lokasi, misalnya satu orang per shift. Cukup salah satu yang menyetujui.
+
+## Registrasi akun kontraktor
+
+1. Kontraktor membuka `/register` dari halaman login dan mengisi: nama perusahaan, nama lengkap, NIK (16 angka), email, password, No. HP, nomor registrasi safety induction, serta lampiran **halaman depan dan halaman pengesahan kontrak/SPK/WO yang sudah ditandatangani** (wajib, satu file). Lampiran lain opsional, paling banyak 5 file. Tiap file PDF, JPG, atau PNG, paling besar 5 MB.
+2. Sistem memberi **nomor permintaan** (`REQ-2026-00001`). Belum ada akun pada tahap ini.
+3. Kontraktor mengecek status di `/register/status` dengan nomor permintaan dan email. Dua-duanya harus cocok.
+4. Admin HSE membuka Pengaturan > Master Data > **Permintaan Akun**, memeriksa data dan lampiran, lalu **Setujui** atau **Tolak** dengan alasan. Alasan penolakan tampil di halaman cek status.
+5. Saat disetujui, akun kontraktor (role `user`) dibuat dengan password yang diisi saat mendaftar, dan langsung bisa login.
+
+Nomor registrasi safety induction dicocokkan dengan register Safety Induction setiap kali permintaan dibuka:
+
+| Hasil | Arti |
+|---|---|
+| Induction berlaku | Nomor ada di register, atas NIK yang sama, belum habis |
+| Induction kedaluwarsa | Nomor ada, NIK sama, masa berlaku sudah habis |
+| No. Reg milik orang lain | Nomor ada, tetapi tercatat atas NIK lain |
+| No. Reg tidak ditemukan | Nomor belum ada di register |
+
+Hasil ini hanya peringatan. Keputusan tetap pada Admin HSE, karena register bisa saja belum diisi.
+
+- Lampiran disimpan di disk `private` (`storage/app/private`), tidak bisa dibuka lewat URL. Hanya Admin HSE yang bisa membukanya dari layar permintaan.
+- Batas kirim: 20 permintaan per 10 menit per alamat IP; cek status 30 kali per menit.
+- Email yang sudah punya akun, atau sudah punya permintaan yang masih menunggu, ditolak saat mendaftar. Setelah ditolak Admin HSE, kontraktor boleh mendaftar lagi dengan email yang sama.
+
+## Safety Induction
+
+Menu **Safety Induction** (Admin HSE) adalah register induction: No. Reg, nama, NIK, kontraktor, tanggal induction, berlaku sampai. Satu baris untuk tiap kali induction, jadi orang yang induction dua kali punya dua baris dengan No. Reg berbeda.
+
+- Kolom **Induction ke** menunjukkan urutan induction orang itu (misalnya `2 dari 2`). Klik untuk melihat seluruh riwayat NIK tersebut beserta No. Reg tiap induction.
+- Status dihitung dari tanggal berlaku: **Berlaku**, **Segera habis** (30 hari terakhir), **Kedaluwarsa**. Hari terakhir masa berlaku masih dihitung berlaku.
+- No. Reg baru disarankan otomatis mengikuti pola register (`134/INL/ID-SI/VIII/2025`): nomor urut berlanjut dalam satu tahun, bulan mengikuti tanggal induction. Nomor ini bisa diganti.
+- **Impor Excel** membaca kolom No. Reg, Nama, NIK, Kontraktor, Tanggal Induction, Berlaku sampai. No. Reg yang sudah ada diperbarui. Tanda kutip di depan NIK dibuang. Tanggal berupa teks dengan garis miring dibaca menurut pola file itu sendiri (`21/7/2025` atau `7/21/2025`); bila ragu, pakai sel bertipe tanggal atau `YYYY-MM-DD`.
+
+## Safety Patrol dan Safety Behavior
+
+- Safety Behavior Observation bisa diisi semua pengguna, termasuk kontraktor. Kontraktor hanya melihat laporannya sendiri.
+- Safety Patrol hanya untuk karyawan.
+
 ## Dropdown master data
 
 Dropdown yang pilihannya berasal dari Master Data bisa dicari. Bila pilihan yang dicari belum ada, pengisi form bisa menambahkannya langsung dari dropdown lewat baris "Tambah ...".
 
 | Daftar | Dipakai di | Yang boleh menambah dari dropdown |
 |---|---|---|
-| Departemen | Form GWP dan izin khusus | Semua pengguna |
 | Peralatan | Form RWP | Semua pengguna |
 | Bahaya | JSA, kolom tipe bahaya | Semua pengguna |
 | Kategori Patrol | Form Safety Patrol | Semua pengguna |
 | Lokasi | Form pengajuan izin, izin khusus, Safety Patrol dan Safety Behavior | Admin HSE saja |
-| Personil, Risiko, Shift | Field tambahan dari Konfigurasi Field | Admin HSE saja |
+| Departemen | Form GWP dan izin khusus | Tidak disimpan: pilihannya unit organisasi InTes, dan teks lain bisa dipakai langsung (misalnya nama CV) |
 
 - Lokasi dibatasi karena lokasi baru belum punya pemilik lokasi. Kalau pemohon bisa membuat lokasi, izinnya tidak lewat pemilik lokasi yang sebenarnya.
 - Nama yang sudah ada tidak digandakan, walaupun huruf besar-kecilnya berbeda: pilihan lama yang dipakai.
 - Mengubah dan menghapus pilihan tetap hanya lewat Pengaturan > Master Data oleh Admin HSE.
 - Endpoint: `POST /api/master-data/{type}/options` dengan isi `{"nama": "..."}`, dibatasi 30 permintaan per menit per pengguna.
+
+## Master data dari InTes dan yang dihapus dari menu
+
+- **Karyawan**: tab Karyawan dihapus. Karyawan berasal dari InTes dan mendapat akun saat pertama kali masuk. Angka karyawan di dashboard adalah jumlah karyawan aktif di InTes (`GET {PORTAL_API_URL}/api/sso/employees`); bila portal tidak bisa dihubungi, angkanya 0 dan dashboard tetap tampil.
+- **Departemen**: diambil dari unit organisasi InTes (`GET {PORTAL_API_URL}/api/sso/organization-units`, hanya unit aktif, disimpan sementara 10 menit). Bila InTes tidak bisa dihubungi, daftar lama di tabel `master_departemen` dipakai.
+- **Referensi** tinggal Peralatan, Bahaya, dan Kategori Patrol. Personil, Risiko, Checklist, Shift, dan Kategori Perilaku dihapus dari menu karena tidak dibaca form mana pun; kartu Lokasi dan APD dihapus karena sudah punya tab sendiri. Tabelnya tidak dihapus dan masih bisa dibaca lewat API, tetapi tidak bisa diubah lagi.
+- Kategori yang dipilih di form Safety Patrol sekarang ikut tersimpan (kolom `safety_patrols.kategori`).
 
 ## Tahapan izin kerja
 
@@ -113,7 +158,17 @@ docker exec hsse-be-app php artisan migrate --force
 
 1. Admin HSE masuk lewat portal InTes. Pastikan email akun admin di HSSE sama dengan email di InTes agar role admin terbawa.
 2. Atur pemilik lokasi tiap lokasi.
-3. Buat akun kontraktor.
+3. Buat akun kontraktor, atau biarkan kontraktor mendaftar sendiri lalu setujui permintaannya.
+
+Lampiran permintaan akun butuh folder yang bertahan saat container dibuat ulang. Di `docker-compose.yml` server, service `hsse-be` punya dua volume:
+
+```yaml
+    volumes:
+      - hsse-storage:/var/www/html/storage/app/public
+      - hsse-private:/var/www/html/storage/app/private
+```
+
+dan `be/Dockerfile` membuat folder `storage/app/private` sebelum `chown`, supaya volume baru langsung dimiliki `www-data`. Kedua file itu tidak ada di git.
 
 ## Data demo
 
@@ -136,8 +191,9 @@ php artisan db:seed --class=DemoDataPurgeSeeder   # hapus
 | `kasubag@demo.test` | Kasubag |
 
 - Password bawaan `demo12345`. Di server produksi seeder menolak jalan tanpa `DEMO_PASSWORD`, karena akun demo termasuk akun admin.
-- Master data ikut diisi: 7 APD (stok tersedia, stok habis, kadaluarsa, lewat tanggal tetapi masih aktif, non-aktif), 6 Personil, 7 Peralatan, 10 Bahaya, 7 Risiko, 8 Checklist, dan 5 Kategori Patrol. Departemen, Shift, dan Kategori Perilaku tidak diisi karena sudah punya data bawaan dari tombol seed di Master Data.
-- Data demo dikenali dari email `@demo.test`, lokasi berawalan `Demo - `, dan master data yang namanya berawalan `Demo - ` (untuk Checklist, kolom item). Data lain tidak disentuh, baik saat dibuat ulang maupun dihapus.
+- Master data ikut diisi: 7 APD (stok tersedia, stok habis, kadaluarsa, lewat tanggal tetapi masih aktif, non-aktif), 7 Peralatan, 10 Bahaya, dan 5 Kategori Patrol.
+- `DemoInductionSeeder` (dijalankan otomatis di akhir `DemoDataSeeder`) mengisi 6 catatan Safety Induction, termasuk satu orang yang induction dua kali, dan 6 permintaan akun kontraktor: empat menunggu (induction berlaku, No. Reg tidak ditemukan, kedaluwarsa, milik orang lain), satu disetujui (`doni.kontraktor@demo.test`), satu ditolak. Seeder ini bisa dijalankan sendiri tanpa mengulang izin demo: `php artisan db:seed --class=DemoInductionSeeder`.
+- Data demo dikenali dari email `@demo.test`, lokasi dan master data berawalan `Demo - `, dan No. Reg induction berawalan `DEMO-`. Data lain tidak disentuh, baik saat dibuat ulang maupun dihapus.
 - Di container produksi: `docker exec -e DEMO_PASSWORD=... hsse-be-app php artisan db:seed --class=DemoDataSeeder --force`.
 
 ## Menjalankan test
@@ -152,4 +208,6 @@ Test memakai SQLite in-memory (`phpunit.xml`), jadi tidak menyentuh database ker
 - `tests/Feature/PermitWorkflowTest.php`: alur izin dari permintaan sampai arsip, pengembalian, penolakan, dan siapa boleh melihat apa.
 - `tests/Feature/SsoLoginTest.php`: login SSO, akun kontraktor, reset password, pemilik lokasi, Safety Patrol dan Safety Behavior.
 - `tests/Feature/DemoDataSeederTest.php`: seeder demo menghasilkan tiap tahap dan kasus, bisa dijalankan ulang, dan bisa dihapus.
-- `tests/Feature/MasterOptionTest.php`: menambah pilihan dari dropdown, siapa boleh menambah ke daftar mana, dan nama yang sudah ada tidak digandakan.
+- `tests/Feature/MasterOptionTest.php`: menambah pilihan dari dropdown, siapa boleh menambah ke daftar mana, nama yang sudah ada tidak digandakan, departemen dan jumlah karyawan dari InTes.
+- `tests/Feature/AccountRequestTest.php`: permintaan akun kontraktor dari pengiriman, lampiran, cek status, sampai disetujui atau ditolak.
+- `tests/Feature/SafetyInductionTest.php`: register Safety Induction, urutan induction per NIK, masa berlaku, nomor berikutnya, dan impor Excel.

@@ -1,11 +1,11 @@
 <?php
 
+use App\Http\Controllers\AccountRequestController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\InsidenController;
 use App\Http\Controllers\GwpController;
 use App\Http\Controllers\JsaController;
 use App\Http\Controllers\ApdController;
-use App\Http\Controllers\KaryawanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\CseController;
@@ -18,6 +18,7 @@ use App\Http\Controllers\RwpController;
 use App\Http\Controllers\PermitController;
 use App\Http\Controllers\SafetyPatrolController;
 use App\Http\Controllers\SafetyBehaviorController;
+use App\Http\Controllers\SafetyInductionController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\HseKpiController;
 use App\Http\Controllers\LocationController;
@@ -37,6 +38,11 @@ Route::post('/sso/login', [AuthController::class, 'ssoLogin']);
 // No self-service password reset: a forgotten password is reset by admin HSE
 // (PUT /users/{id}); employees can always get in through the InTes portal.
 
+// A contractor asks for an account and looks the request up again. Nothing
+// here creates an account: that happens when admin HSE accepts the request.
+Route::post('/account-requests', [AccountRequestController::class, 'store'])->middleware('throttle:20,10');
+Route::post('/account-requests/status', [AccountRequestController::class, 'status'])->middleware('throttle:30,1');
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/user', [AuthController::class, 'user']);
@@ -55,7 +61,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/role-data', [DashboardController::class, 'roleData']);
 
     // Master Data
-    Route::get('/master-data/seed', [MasterDataController::class, 'seedDefaults']);
     Route::get('/master-data/{type}', [MasterDataController::class, 'index']);
     Route::get('/master-data/{type}/{id}', [MasterDataController::class, 'show']);
     Route::get('/master-fields', [MasterDataController::class, 'indexFields']);
@@ -96,7 +101,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/users/roles', [UserManagementController::class, 'roles']);
         Route::apiResource('users', UserManagementController::class)->parameters(['users' => 'id']);
         Route::post('/users/import', [UserManagementController::class, 'import']);
-        Route::post('/karyawan/import', [KaryawanController::class, 'import']);
+
+        // Contractor account requests: accept, or decline with a reason.
+        Route::get('/account-requests/counts', [AccountRequestController::class, 'counts']);
+        Route::get('/account-requests', [AccountRequestController::class, 'index']);
+        Route::get('/account-requests/{id}', [AccountRequestController::class, 'show']);
+        Route::get('/account-requests/{id}/files/{fileId}', [AccountRequestController::class, 'file']);
+        Route::post('/account-requests/{id}/approve', [AccountRequestController::class, 'approve']);
+        Route::post('/account-requests/{id}/reject', [AccountRequestController::class, 'reject']);
+
+        // Safety induction register
+        Route::get('/safety-inductions/summary', [SafetyInductionController::class, 'summary']);
+        Route::get('/safety-inductions/next-number', [SafetyInductionController::class, 'nextNumber']);
+        Route::get('/safety-inductions/history/{nik}', [SafetyInductionController::class, 'history']);
+        Route::post('/safety-inductions/import', [SafetyInductionController::class, 'import']);
+        Route::apiResource('safety-inductions', SafetyInductionController::class)->parameters(['safety-inductions' => 'id']);
         Route::post('/apd/import', [ApdController::class, 'import']);
 
         // HSE KPI Performance
@@ -134,9 +153,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // APD
     Route::apiResource('apd', ApdController::class);
     Route::get('apd-kadaluarsa', [ApdController::class, 'kadaluarsa']);
-
-    // Karyawan
-    Route::apiResource('karyawan', KaryawanController::class);
 
     // CSE
     Route::apiResource('cse', CseController::class);
@@ -240,9 +256,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('export/apd-pdf', [ExportController::class, 'exportApdPDF']);
         Route::get('export/apd-excel', [ExportController::class, 'exportApdExcel']);
         Route::get('export/apd-single/{id}', [ExportController::class, 'apdSinglePdf']);
-        Route::get('export/karyawan-pdf', [ExportController::class, 'karyawanPdf']);
-        Route::get('export/karyawan-excel', [ExportController::class, 'karyawanExcel']);
-        Route::get('export/karyawan-single/{id}', [ExportController::class, 'karyawanSinglePdf']);
         Route::get('export/cse-pdf', [ExportController::class, 'exportCsePDF']);
         Route::get('export/cse-excel', [ExportController::class, 'exportCseExcel']);
         Route::get('export/cse-single/{id}', [ExportController::class, 'cseSinglePdf']);

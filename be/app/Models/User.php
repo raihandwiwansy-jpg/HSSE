@@ -18,6 +18,7 @@ class User extends Authenticatable
         'email',
         'portal_user_id',
         'employee_id',
+        'nik',
         'password',
         'role',
         'tipe_akun',

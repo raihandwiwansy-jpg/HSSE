@@ -14,7 +14,6 @@ class DatabaseSeeder extends Seeder
             // GwpPermitSeeder::class,
             // JsaSeeder::class,
             // ApdSeeder::class,
-            // KaryawanSeeder::class,
         ]);
     }
 }

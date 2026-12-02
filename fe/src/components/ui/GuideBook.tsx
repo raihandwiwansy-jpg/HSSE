@@ -251,7 +251,7 @@ const guideContents: Record<string, PageContent> = {
             </ol>
           </div>
           <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-            Pemilik lokasi diatur di <b>Pengaturan, Master Data, Lokasi</b>. Akun kontraktor dibuat di tab <b>Users</b>.
+            Pemilik lokasi diatur di <b>Pengaturan, Master Data, Lokasi</b>. Kontraktor mendaftar sendiri dari halaman login; setujui atau tolak permintaannya di tab <b>Permintaan Akun</b>. Register induction ada di menu <b>Safety Induction</b>.
           </p>
         </div>,
         <div key="3" className="space-y-4">

@@ -79,7 +79,7 @@ class SsoLoginTest extends TestCase
         $this->assertSame('admin', User::find($id)->role);
     }
 
-    public function test_every_employee_can_report_safety_patrol_and_behavior_but_contractors_cannot()
+    public function test_everyone_reports_behavior_observations_and_only_employees_report_safety_patrol()
     {
         $report = ['tanggal' => '2026-12-02', 'lokasi' => 'Refinery', 'observation_data' => '{}'];
 
@@ -89,9 +89,19 @@ class SsoLoginTest extends TestCase
             $this->postJson('/api/safety-behavior', $report)->assertCreated();
         }
 
-        Sanctum::actingAs(User::factory()->create(['role' => 'user', 'tipe_akun' => 'kontraktor', 'perusahaan' => 'CV Maju Jaya']));
+        // A contractor reports behavior observations, but not safety patrol.
+        $contractor = User::factory()->create(['role' => 'user', 'tipe_akun' => 'kontraktor', 'perusahaan' => 'CV Maju Jaya']);
+        Sanctum::actingAs($contractor);
         $this->postJson('/api/safety-patrol', $report)->assertStatus(403);
-        $this->postJson('/api/safety-behavior', $report)->assertStatus(403);
+        $ownId = $this->postJson('/api/safety-behavior', $report)->assertCreated()->json('data.id');
+
+        // ... and sees only their own observations.
+        $this->assertSame([$ownId], collect($this->getJson('/api/safety-behavior')->assertOk()->json('data'))->pluck('id')->all());
+
+        // The category picked on the safety patrol form is kept.
+        Sanctum::actingAs(User::factory()->create(['role' => 'user']));
+        $this->postJson('/api/safety-patrol', $report + ['kategori' => 'Housekeeping'])
+            ->assertCreated()->assertJsonPath('data.kategori', 'Housekeeping');
 
         // Someone else's report cannot be changed.
         $patrolId = \App\Models\SafetyPatrol::first()->id;

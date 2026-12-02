@@ -47,7 +47,6 @@ export default function MasterDataTable({ type, onBack, title }: Props) {
   const [editItem, setEditItem] = useState<MasterItem | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
-  const [seedLoading, setSeedLoading] = useState(false);
   const perPage = 10;
 
   const fields = fieldLabels[type] || {};
@@ -70,7 +69,7 @@ export default function MasterDataTable({ type, onBack, title }: Props) {
     }
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: number | string) => {
     if (!confirm('Yakin ingin menghapus data ini?')) return;
     try {
       await masterDataApi.delete(type, id);
@@ -78,19 +77,6 @@ export default function MasterDataTable({ type, onBack, title }: Props) {
       fetchData();
     } catch {
       toast.error('Gagal menghapus data');
-    }
-  };
-
-  const handleSeed = async () => {
-    setSeedLoading(true);
-    try {
-      await masterDataApi.seedDefaults();
-      toast.success('Default data berhasil ditambahkan');
-      fetchData();
-    } catch {
-      toast.error('Gagal menambahkan default data');
-    } finally {
-      setSeedLoading(false);
     }
   };
 
@@ -219,9 +205,6 @@ export default function MasterDataTable({ type, onBack, title }: Props) {
               className="w-56 pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400 transition-all"
             />
           </div>
-          <button onClick={handleSeed} disabled={seedLoading} className="px-4 py-2.5 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800/60 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl transition-colors disabled:opacity-50 border border-gray-200 dark:border-gray-700">
-            {seedLoading ? <Loader2 size={14} className="animate-spin" /> : 'Seed Default'}
-          </button>
           <button onClick={() => { setEditItem(null); setShowForm(true); }} className="flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 rounded-xl transition-all shadow-sm shadow-blue-500/10">
             <Plus size={16} />
             Tambah

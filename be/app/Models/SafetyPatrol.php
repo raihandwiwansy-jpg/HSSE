@@ -27,6 +27,7 @@ class SafetyPatrol extends Model
         'tanggal',
         'waktu',
         'lokasi',
+        'kategori',
         'observer',
         'auditee',
         'leader',

@@ -1,25 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  Building2, Building, Users, Wrench, AlertTriangle, Activity,
-  ClipboardCheck, Clock, Shield, Eye, MapPin,
-} from 'lucide-react';
+import { Wrench, AlertTriangle, Eye } from 'lucide-react';
 import MasterDataTable from '@/components/master-data/MasterDataTable';
 import MasterFieldsConfig from '@/components/master-data/MasterFieldsConfig';
 
+// Only the lists a form still reads. Departments come from InTes, locations and
+// APD have their own tabs, and the other lists were not used by any form.
 const referensiTypes = [
-  { key: 'departemen', label: 'Departemen', icon: Building2, desc: 'Data departemen / bagian' },
-  { key: 'personil', label: 'Personil', icon: Users, desc: 'Data personil / petugas' },
-  { key: 'peralatan', label: 'Peralatan', icon: Wrench, desc: 'Data peralatan / alat kerja' },
-  { key: 'bahaya', label: 'Bahaya', icon: AlertTriangle, desc: 'Identifikasi bahaya' },
-  { key: 'risiko', label: 'Risiko', icon: Activity, desc: 'Penilaian risiko' },
-  { key: 'checklist', label: 'Checklist', icon: ClipboardCheck, desc: 'Item checklist per permit' },
-  { key: 'shift', label: 'Shift', icon: Clock, desc: 'Data shift kerja' },
-  { key: 'kategori-patrol', label: 'Kategori Patrol', icon: Eye, desc: 'Kategori safety patrol' },
-  { key: 'kategori-perilaku', label: 'Kategori Perilaku', icon: Activity, desc: 'Kategori safety behavior' },
-  { key: 'lokasi', label: 'Lokasi', icon: MapPin, desc: 'Area / lokasi kerja' },
-  { key: 'apd', label: 'APD', icon: Shield, desc: 'Alat pelindung diri' },
+  { key: 'peralatan', label: 'Peralatan', icon: Wrench, desc: 'Pilihan peralatan di form RWP (radiografi)' },
+  { key: 'bahaya', label: 'Bahaya', icon: AlertTriangle, desc: 'Pilihan tipe bahaya di JSA' },
+  { key: 'kategori-patrol', label: 'Kategori Patrol', icon: Eye, desc: 'Pilihan kategori di form Safety Patrol' },
 ];
 
 export default function MasterReferensiTab() {
@@ -61,7 +52,7 @@ export default function MasterReferensiTab() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h3 className="text-lg font-bold text-gray-900 dark:text-white">Data Referensi</h3>
-          <p className="text-sm text-gray-500 mt-0.5">Kelola referensi data untuk dropdown dan pilihan di form</p>
+          <p className="text-sm text-gray-500 mt-0.5">Pilihan dropdown di form. Pengisi form juga bisa menambah pilihan langsung dari dropdown.</p>
         </div>
         <button
           onClick={() => setShowFieldsConfig(true)}

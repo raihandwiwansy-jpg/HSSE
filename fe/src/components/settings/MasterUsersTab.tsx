@@ -37,6 +37,7 @@ interface FormData {
   jabatan: string;
   tipe_akun: 'karyawan' | 'kontraktor';
   perusahaan: string;
+  nik: string;
   is_active: boolean;
 }
 
@@ -55,6 +56,7 @@ const emptyForm: FormData = {
   jabatan: '',
   tipe_akun: 'kontraktor',
   perusahaan: '',
+  nik: '',
   is_active: true,
 };
 
@@ -160,6 +162,7 @@ export default function MasterUsersTab() {
       jabatan: u.jabatan || '',
       tipe_akun: u.tipe_akun || 'karyawan',
       perusahaan: u.perusahaan || '',
+      nik: u.nik || '',
       is_active: u.is_active ?? true,
     });
     setFormErrors({});
@@ -193,6 +196,7 @@ export default function MasterUsersTab() {
         departemen: form.departemen || undefined,
         jabatan: form.jabatan || undefined,
         perusahaan: form.tipe_akun === 'kontraktor' ? form.perusahaan.trim() : undefined,
+        nik: form.tipe_akun === 'kontraktor' ? form.nik.replace(/\s/g, '') || undefined : undefined,
         // A contractor only ever applies for permits.
         role: form.tipe_akun === 'kontraktor' ? 'user' : form.role,
       };
@@ -463,6 +467,20 @@ export default function MasterUsersTab() {
                     />
                   </div>
                   {formErrors.perusahaan && <p className="text-red-500 text-xs mt-1">{formErrors.perusahaan}</p>}
+                </div>
+              )}
+
+              {form.tipe_akun === 'kontraktor' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">NIK <span className="text-gray-400 font-normal">(opsional)</span></label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={form.nik}
+                    onChange={(e) => setForm({ ...form, nik: e.target.value })}
+                    className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1A1A2E] border border-gray-300 dark:border-gray-700 rounded-xl text-gray-850 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-[#1A365D] focus:border-transparent outline-none transition-all text-sm"
+                    placeholder="No. KTP, untuk mencocokkan dengan register Safety Induction"
+                  />
                 </div>
               )}
 

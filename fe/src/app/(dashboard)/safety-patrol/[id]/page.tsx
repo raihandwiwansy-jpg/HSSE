@@ -133,6 +133,7 @@ export default function SafetyPatrolDetailPage() {
           <InfoRow icon={<Calendar size={11} />} label="Tanggal" value={new Date(p.tanggal).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} />
           {p.waktu && <InfoRow icon={<Clock size={11} />} label="Waktu" value={p.waktu} />}
           <InfoRow icon={<MapPin size={11} />} label="Lokasi" value={p.lokasi} />
+          {p.kategori && <InfoRow label="Kategori" value={p.kategori} />}
         </DetailCard>
         <DetailCard title="Personil" icon={<User size={14} className="text-blue-500" />}>
           <InfoRow label="Observer" value={p.observer || '-'} />

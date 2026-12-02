@@ -8,6 +8,7 @@ use App\Models\MasterDepartemen;
 use App\Models\MasterPeralatan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -29,7 +30,7 @@ class MasterOptionTest extends TestCase
         // A contractor is the least privileged account there is.
         $this->actingAsRole('user', ['tipe_akun' => 'kontraktor', 'perusahaan' => 'CV Maju Jaya']);
 
-        foreach (['departemen', 'peralatan', 'bahaya', 'kategori-patrol'] as $type) {
+        foreach (['peralatan', 'bahaya', 'kategori-patrol'] as $type) {
             $this->postJson("/api/master-data/{$type}/options", ['nama' => 'Pilihan baru'])
                 ->assertCreated()
                 ->assertJsonPath('data.nama', 'Pilihan baru');
@@ -51,11 +52,6 @@ class MasterOptionTest extends TestCase
             ->assertJsonPath('data.nama', 'Jatuh dari ketinggian');
 
         $this->assertSame(1, MasterBahaya::count());
-
-        // Departemen has a unique name in the database: no error there either.
-        MasterDepartemen::create(['nama' => 'Maintenance']);
-        $this->postJson('/api/master-data/departemen/options', ['nama' => 'maintenance'])->assertOk();
-        $this->assertSame(1, MasterDepartemen::count());
     }
 
     public function test_the_name_is_tidied_and_required()
@@ -78,7 +74,6 @@ class MasterOptionTest extends TestCase
         foreach (['user', 'supervisor', 'audit', 'kasubag'] as $role) {
             $this->actingAsRole($role);
             $this->postJson('/api/master-data/lokasi/options', ['nama' => 'Gudang Baru'])->assertStatus(403);
-            $this->postJson('/api/master-data/personil/options', ['nama' => 'Budi'])->assertStatus(403);
         }
         $this->assertSame(0, Location::count());
 
@@ -95,7 +90,8 @@ class MasterOptionTest extends TestCase
     {
         $this->actingAsRole('admin');
 
-        foreach (['apd', 'checklist', 'kategori-perilaku', 'tidak-ada'] as $type) {
+        // Departemen comes from InTes; the others need more than a name or are no longer used.
+        foreach (['departemen', 'apd', 'checklist', 'kategori-perilaku', 'personil', 'risiko', 'shift', 'tidak-ada'] as $type) {
             $this->postJson("/api/master-data/{$type}/options", ['nama' => 'X'])->assertStatus(422);
         }
     }
@@ -110,6 +106,68 @@ class MasterOptionTest extends TestCase
         $this->deleteJson("/api/master-data/bahaya/{$row->id}")->assertStatus(403);
 
         $this->assertSame('Mekanis', $row->fresh()->nama);
+    }
+
+    public function test_admin_maintains_only_the_lists_that_are_still_in_the_menu()
+    {
+        $this->actingAsRole('admin');
+
+        foreach (['peralatan', 'bahaya', 'kategori-patrol'] as $type) {
+            $id = $this->postJson("/api/master-data/{$type}", ['nama' => 'Baru'])->assertCreated()->json('data.id');
+            $this->putJson("/api/master-data/{$type}/{$id}", ['nama' => 'Diubah'])->assertOk();
+            $this->deleteJson("/api/master-data/{$type}/{$id}")->assertOk();
+        }
+
+        // Retired lists, and lists kept elsewhere (InTes, the Lokasi and APD screens), cannot be changed here.
+        foreach (['departemen', 'personil', 'risiko', 'shift', 'lokasi'] as $type) {
+            $this->postJson("/api/master-data/{$type}", ['nama' => 'Baru', 'name' => 'Baru'])->assertStatus(422);
+        }
+        $this->postJson('/api/master-data/checklist', ['kategori' => 'Umum', 'item' => 'Baru'])->assertStatus(422);
+        $this->postJson('/api/master-data/kategori-perilaku', ['nama' => 'Baru', 'tipe' => 'safe'])->assertStatus(422);
+        $this->getJson('/api/master-data/seed')->assertStatus(404);
+
+        // They can still be read: older forms and configured fields may point at them.
+        $this->getJson('/api/master-data/shift')->assertOk();
+    }
+
+    public function test_departments_come_from_intes_with_the_local_list_as_fallback()
+    {
+        $this->actingAsRole('user');
+        MasterDepartemen::create(['nama' => 'Daftar Lama']);
+
+        // InTes not configured: the old local list.
+        $this->getJson('/api/master-data/departemen')->assertOk()
+            ->assertJsonPath('source', 'lokal')->assertJsonPath('data.0.nama', 'Daftar Lama');
+
+        config(['services.portal.url' => 'https://portal.test', 'services.portal.internal_token' => 'secret']);
+        Http::fake(['portal.test/api/sso/organization-units' => Http::response(['success' => true, 'data' => [
+            ['id' => 'u-2', 'kode' => 'PRD', 'nama' => 'Produksi', 'tipe' => 'bagian', 'parentId' => null, 'isActive' => true],
+            ['id' => 'u-1', 'kode' => 'HSE', 'nama' => 'HSSE', 'tipe' => 'bagian', 'parentId' => null, 'isActive' => true],
+            ['id' => 'u-3', 'kode' => 'OLD', 'nama' => 'Unit Lama', 'tipe' => 'seksi', 'parentId' => 'u-2', 'isActive' => false],
+        ]])]);
+
+        $response = $this->getJson('/api/master-data/departemen')->assertOk()->assertJsonPath('source', 'intes');
+        // Active units only, by name.
+        $this->assertSame(['HSSE', 'Produksi'], collect($response->json('data'))->pluck('nama')->all());
+        Http::assertSent(fn ($request) => $request->hasHeader('x-internal', 'secret'));
+    }
+
+    public function test_headcount_on_the_dashboard_comes_from_intes()
+    {
+        $this->actingAsRole('admin');
+
+        // InTes not configured: the dashboard still loads.
+        $this->getJson('/api/dashboard/stats')->assertOk()->assertJsonPath('data.total_karyawan', 0);
+
+        \Illuminate\Support\Facades\Cache::flush();
+        config(['services.portal.url' => 'https://portal.test', 'services.portal.internal_token' => 'secret']);
+        Http::fake(['portal.test/api/sso/employees' => Http::response(['success' => true, 'data' => [
+            ['employeeId' => 'emp-1', 'namaLengkap' => 'Andi'],
+            ['employeeId' => 'emp-2', 'namaLengkap' => 'Sari'],
+            ['employeeId' => 'emp-3', 'namaLengkap' => 'Tono'],
+        ]])]);
+
+        $this->getJson('/api/dashboard/stats')->assertOk()->assertJsonPath('data.total_karyawan', 3);
     }
 
     public function test_a_guest_cannot_add_options()

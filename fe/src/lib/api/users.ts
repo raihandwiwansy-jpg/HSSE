@@ -14,6 +14,8 @@ export interface UserData {
   /** karyawan logs in from the InTes portal; kontraktor with the account admin HSE made. */
   tipe_akun?: 'karyawan' | 'kontraktor';
   perusahaan?: string | null;
+  /** Contractor accounts: links the account to its safety induction records. */
+  nik?: string | null;
   is_active?: boolean;
   employee_id?: string | null;
   created_at: string;
@@ -33,6 +35,7 @@ export interface UserPayload {
   jabatan?: string;
   tipe_akun?: 'karyawan' | 'kontraktor';
   perusahaan?: string;
+  nik?: string;
   is_active?: boolean;
 }
 

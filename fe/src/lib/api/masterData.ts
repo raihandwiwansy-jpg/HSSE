@@ -1,7 +1,8 @@
 import api from '../axios';
 
 export interface MasterItem {
-  id: number;
+  /** A number for local lists; departments carry the InTes unit id. */
+  id: number | string;
   nama?: string;
   name?: string;
   [key: string]: unknown;
@@ -25,11 +26,20 @@ const masterEndpoints: Record<string, string> = {
 // Who may add an option from a dropdown. The server decides
 // (MasterDataController::storeOption); this only hides the "Tambah" row from
 // people it would refuse.
-const OPTION_TYPES_OPEN = ['departemen', 'peralatan', 'bahaya', 'kategori-patrol'];
-const OPTION_TYPES_ADMIN = ['lokasi', 'personil', 'risiko', 'shift'];
+const OPTION_TYPES_OPEN = ['peralatan', 'bahaya', 'kategori-patrol'];
+const OPTION_TYPES_ADMIN = ['lokasi'];
 
 export function canAddMasterOption(type: string, role?: string) {
   return OPTION_TYPES_OPEN.includes(type) || (role === 'admin' && OPTION_TYPES_ADMIN.includes(type));
+}
+
+/**
+ * Lists where a name that is not an option can still be used as typed,
+ * without being saved anywhere. Departments are the units of InTes, but a
+ * contractor fills the same "Dept / Bagian / CV" field with a company name.
+ */
+export function allowsFreeText(type: string) {
+  return type === 'departemen';
 }
 
 export const masterDataApi = {
@@ -39,7 +49,7 @@ export const masterDataApi = {
     return res.data;
   },
 
-  async getById(type: string, id: number) {
+  async getById(type: string, id: number | string) {
     const ep = masterEndpoints[type] || `master-data/${type}`;
     const res = await api.get(`/${ep}/${id}`);
     return res.data;
@@ -61,20 +71,15 @@ export const masterDataApi = {
     return res.data;
   },
 
-  async update(type: string, id: number, data: Record<string, unknown>) {
+  async update(type: string, id: number | string, data: Record<string, unknown>) {
     const ep = masterEndpoints[type] || `master-data/${type}`;
     const res = await api.put(`/${ep}/${id}`, data);
     return res.data;
   },
 
-  async delete(type: string, id: number) {
+  async delete(type: string, id: number | string) {
     const ep = masterEndpoints[type] || `master-data/${type}`;
     const res = await api.delete(`/${ep}/${id}`);
-    return res.data;
-  },
-
-  async seedDefaults() {
-    const res = await api.get('/master-data/seed');
     return res.data;
   },
 };

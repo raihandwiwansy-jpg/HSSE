@@ -55,6 +55,7 @@ class UserManagementController extends Controller
             'jabatan' => 'nullable|string|max:255',
             'tipe_akun' => 'nullable|in:karyawan,kontraktor',
             'perusahaan' => 'nullable|required_if:tipe_akun,kontraktor|string|max:255',
+            'nik' => 'nullable|string|max:32',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -79,6 +80,7 @@ class UserManagementController extends Controller
             'jabatan' => $request->jabatan,
             'tipe_akun' => $request->input('tipe_akun', 'karyawan'),
             'perusahaan' => $request->perusahaan,
+            'nik' => $request->nik,
             'is_active' => $request->boolean('is_active', true),
         ]);
 
@@ -115,6 +117,7 @@ class UserManagementController extends Controller
             'jabatan' => 'nullable|string|max:255',
             'tipe_akun' => 'nullable|in:karyawan,kontraktor',
             'perusahaan' => 'nullable|required_if:tipe_akun,kontraktor|string|max:255',
+            'nik' => 'nullable|string|max:32',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -128,7 +131,7 @@ class UserManagementController extends Controller
 
         $data = $request->only([
             'username', 'name', 'email', 'tempat_lahir', 'tanggal_lahir', 'no_hp',
-            'departemen', 'jabatan', 'tipe_akun', 'perusahaan',
+            'departemen', 'jabatan', 'tipe_akun', 'perusahaan', 'nik',
         ]);
         $data['role'] = $this->roleFor($request);
         if ($request->has('is_active')) {

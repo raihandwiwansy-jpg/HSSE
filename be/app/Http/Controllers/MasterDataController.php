@@ -16,12 +16,21 @@ use App\Models\MasterPermitField;
 use App\Models\Location;
 use App\Models\Apd;
 use App\Models\Jabatan;
+use App\Services\PortalService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class MasterDataController extends Controller
 {
+    /**
+     * Lists admin HSE maintains under Master Data > Referensi. The other
+     * types are read-only here: departemen comes from InTes, lokasi and apd
+     * have their own screens, and the rest is no longer used by any form.
+     */
+    private const MANAGED_TYPES = ['peralatan', 'bahaya', 'kategori-patrol'];
+
     private function getModel($type)
     {
         $models = [
@@ -83,6 +92,10 @@ class MasterDataController extends Controller
         $model = $this->getModel($type);
         if (!$model) return response()->json(['success' => false, 'message' => 'Tipe master data tidak ditemukan'], 404);
 
+        if ($type === 'departemen') {
+            return response()->json(['success' => true] + $this->departemen());
+        }
+
         $query = $model::query();
         if ($type === 'lokasi') {
             $query->with('owners');
@@ -94,10 +107,41 @@ class MasterDataController extends Controller
         return response()->json(['success' => true, 'data' => $data]);
     }
 
+    /**
+     * Departments are the organisation units of InTes. When InTes cannot be
+     * reached, the old local list keeps the forms usable.
+     */
+    private function departemen(): array
+    {
+        try {
+            $units = collect(app(PortalService::class)->organizationUnits())
+                ->map(fn ($unit) => ['id' => $unit['id'], 'nama' => $unit['nama'], 'kode' => $unit['kode'], 'tipe' => $unit['tipe']])
+                ->values();
+            if ($units->isNotEmpty()) {
+                return ['data' => $units, 'source' => 'intes'];
+            }
+        } catch (HttpExceptionInterface $e) {
+            // Fall through to the local list.
+        }
+
+        return ['data' => MasterDepartemen::orderBy('nama')->get(['id', 'nama']), 'source' => 'lokal'];
+    }
+
+    /** Refuse changes to a list that is not maintained here. */
+    private function refuseUnmanaged($type)
+    {
+        if (in_array($type, self::MANAGED_TYPES, true)) {
+            return null;
+        }
+
+        return response()->json(['success' => false, 'message' => 'Daftar ini tidak dikelola dari Master Data > Referensi'], 422);
+    }
+
     public function store(Request $request, $type)
     {
         $model = $this->getModel($type);
         if (!$model) return response()->json(['success' => false, 'message' => 'Tipe master data tidak ditemukan'], 404);
+        if ($refused = $this->refuseUnmanaged($type)) return $refused;
 
         $rules = $this->getValidationRules($type);
         $validator = Validator::make($request->all(), $rules);
@@ -127,6 +171,8 @@ class MasterDataController extends Controller
         $model = $this->getModel($type);
         if (!$model) return response()->json(['success' => false, 'message' => 'Tipe master data tidak ditemukan'], 404);
 
+        if ($refused = $this->refuseUnmanaged($type)) return $refused;
+
         $record = $model::findOrFail($id);
         $rules = $this->getUpdateRules($type, $id);
         $validator = Validator::make($request->all(), $rules);
@@ -144,6 +190,8 @@ class MasterDataController extends Controller
         $model = $this->getModel($type);
         if (!$model) return response()->json(['success' => false, 'message' => 'Tipe master data tidak ditemukan'], 404);
 
+        if ($refused = $this->refuseUnmanaged($type)) return $refused;
+
         $record = $model::findOrFail($id);
         $record->delete();
         return response()->json(['success' => true, 'message' => 'Data berhasil dihapus']);
@@ -152,14 +200,14 @@ class MasterDataController extends Controller
     // ===================== ADD AN OPTION FROM A DROPDOWN =====================
 
     /** Reference lists anyone filling a form may add to, straight from the dropdown. */
-    private const OPTION_TYPES_OPEN = ['departemen', 'peralatan', 'bahaya', 'kategori-patrol'];
+    private const OPTION_TYPES_OPEN = ['peralatan', 'bahaya', 'kategori-patrol'];
 
     /**
      * Lists only admin HSE may add to from a dropdown. A new location has no
      * pemilik lokasi yet, so letting a pemohon create one would route the permit
      * around the real owner.
      */
-    private const OPTION_TYPES_ADMIN = ['lokasi', 'personil', 'risiko', 'shift'];
+    private const OPTION_TYPES_ADMIN = ['lokasi'];
 
     /**
      * Add one option by name. A name that is already in the list (in any case)
@@ -264,43 +312,5 @@ class MasterDataController extends Controller
         $field = MasterPermitField::findOrFail($id);
         $field->delete();
         return response()->json(['success' => true, 'message' => 'Field berhasil dihapus']);
-    }
-
-    // ===================== SEED DEFAULTS =====================
-
-    public function seedDefaults()
-    {
-        $defaults = [
-            'departemen' => [
-                ['nama' => 'Produksi'], ['nama' => 'Maintenance'], ['nama' => 'HSE'],
-                ['nama' => 'Engineering'], ['nama' => 'Logistik'], ['nama' => 'Quality Control'],
-            ],
-            'shift' => [
-                ['nama' => 'Shift 1', 'jam_mulai' => '07:00', 'jam_selesai' => '15:00'],
-                ['nama' => 'Shift 2', 'jam_mulai' => '15:00', 'jam_selesai' => '23:00'],
-                ['nama' => 'Shift 3', 'jam_mulai' => '23:00', 'jam_selesai' => '07:00'],
-            ],
-            'kategori-perilaku' => [
-                ['nama' => 'Menggunakan APD Lengkap', 'tipe' => 'safe'],
-                ['nama' => 'Mematuhi Prosedur Kerja', 'tipe' => 'safe'],
-                ['nama' => 'Tidak Menggunakan APD', 'tipe' => 'at_risk'],
-                ['nama' => 'Melanggar Prosedur', 'tipe' => 'at_risk'],
-            ],
-        ];
-
-        $results = [];
-        foreach ($defaults as $type => $items) {
-            $model = $this->getModel($type);
-            if ($model) {
-                $count = 0;
-                foreach ($items as $item) {
-                    $model::firstOrCreate($item);
-                    $count++;
-                }
-                $results[$type] = "$count data berhasil ditambahkan";
-            }
-        }
-
-        return response()->json(['success' => true, 'message' => 'Default data seeded', 'data' => $results]);
     }
 }

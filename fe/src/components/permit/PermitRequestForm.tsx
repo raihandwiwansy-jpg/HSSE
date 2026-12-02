@@ -65,7 +65,7 @@ export default function PermitRequestForm({ permit }: Props) {
   const createLocation = async (name: string) => {
     try {
       const { data } = await masterDataApi.createOption('lokasi', name);
-      const created: PermitLocation = { id: data.id, name: String(data.name), owners: [] };
+      const created: PermitLocation = { id: Number(data.id), name: String(data.name), owners: [] };
       qc.setQueryData<PermitLocation[]>(['locations'], (rows = []) => (
         rows.some((l) => l.id === created.id) ? rows : [...rows, created]
       ));

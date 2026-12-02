@@ -9,7 +9,6 @@ use App\Models\Apd;
 use App\Models\Location;
 use App\Models\MasterBahaya;
 use App\Models\MasterChecklist;
-use App\Models\MasterDepartemen;
 use App\Models\MasterKategoriPatrol;
 use App\Models\MasterPeralatan;
 use App\Models\MasterPersonil;
@@ -28,7 +27,8 @@ use RuntimeException;
 /**
  * Demo data: one account per role, and a permit in every stage and case of the
  * flow, plus safety patrol and safety behavior reports in every review state,
- * an APD inventory and the reference lists behind the form dropdowns.
+ * an APD inventory, the reference lists behind the form dropdowns, and (through
+ * DemoInductionSeeder) safety induction records and contractor account requests.
  *
  *   php artisan db:seed --class=DemoDataSeeder
  *   php artisan db:seed --class=DemoDataPurgeSeeder     (remove it again)
@@ -52,12 +52,19 @@ class DemoDataSeeder extends Seeder
     /** Master tables this seeder fills, with the column that carries the prefix. */
     const MASTER_MODELS = [
         Apd::class => 'nama',
-        MasterPersonil::class => 'nama',
         MasterPeralatan::class => 'nama',
         MasterBahaya::class => 'nama',
+        MasterKategoriPatrol::class => 'nama',
+    ];
+
+    /**
+     * Lists that left the Master Data menu. Nothing is seeded into them any
+     * more; they are only here so demo rows of an earlier run still get removed.
+     */
+    const RETIRED_MASTER_MODELS = [
+        MasterPersonil::class => 'nama',
         MasterRisiko::class => 'nama',
         MasterChecklist::class => 'item',
-        MasterKategoriPatrol::class => 'nama',
     ];
 
     private Carbon $clock;
@@ -76,7 +83,7 @@ class DemoDataSeeder extends Seeder
 
     public function run()
     {
-        $password = $this->demoPassword();
+        $password = self::demoPassword();
         $this->realNow = Carbon::now('Asia/Jakarta');
 
         self::purge();
@@ -91,6 +98,8 @@ class DemoDataSeeder extends Seeder
             Carbon::setTestNow();
         }
 
+        $registrations = (new DemoInductionSeeder())->seed($password, $this->users['hse']);
+
         if ($this->command) {
             $this->command->info('Akun demo (password: ' . $password . ')');
             $this->command->table(['Email', 'Peran'], collect($this->users)->map(fn (User $u, string $key) => [
@@ -102,13 +111,31 @@ class DemoDataSeeder extends Seeder
             $this->command->table(['Tabel', 'Jumlah'], collect(self::MASTER_MODELS)->map(fn (string $column, string $model) => [
                 (new $model())->getTable(), $model::where($column, 'like', self::MASTER_PREFIX . '%')->count(),
             ])->values()->all());
+            $this->command->info('Safety induction demo: ' . $registrations['inductions'] . ' catatan');
+            $this->command->info('Permintaan akun kontraktor demo');
+            $this->command->table(['No. Permintaan', 'Email', 'Status', 'Kasus'], $registrations['requests']);
         }
     }
 
     /** Remove everything this seeder created. */
     public static function purge(): void
     {
-        $userIds = User::where('email', 'like', '%' . self::EMAIL_DOMAIN)->pluck('id');
+        DemoInductionSeeder::purge();
+
+        self::purgeUsers(User::where('email', 'like', '%' . self::EMAIL_DOMAIN)->pluck('id')->all());
+        Location::where('name', 'like', self::LOCATION_PREFIX . '%')->get()->each->delete();
+
+        foreach (self::MASTER_MODELS + self::RETIRED_MASTER_MODELS as $model => $column) {
+            $model::where($column, 'like', self::MASTER_PREFIX . '%')->delete();
+        }
+    }
+
+    /** Remove accounts together with the permits and safety reports they made. */
+    public static function purgeUsers(array $userIds): void
+    {
+        if (!$userIds) {
+            return;
+        }
 
         // Special permits go with their GWP (foreign key cascade).
         Permit::whereIn('user_id', $userIds)->whereNull('parent_id')->get()->each->delete();
@@ -118,25 +145,20 @@ class DemoDataSeeder extends Seeder
             $user->tokens()->delete();
             $user->delete();
         });
-        Location::where('name', 'like', self::LOCATION_PREFIX . '%')->get()->each->delete();
-
-        foreach (self::MASTER_MODELS as $model => $column) {
-            $model::where($column, 'like', self::MASTER_PREFIX . '%')->delete();
-        }
     }
 
     /**
      * The demo accounts share one known password. On a production server that
      * would hand out an admin login, so there it must be chosen explicitly.
      */
-    private function demoPassword(): string
+    public static function demoPassword(): string
     {
         $password = env('DEMO_PASSWORD');
 
         if (!$password && app()->environment('production')) {
             throw new RuntimeException(
                 'Di server produksi, tentukan password akun demo lewat DEMO_PASSWORD, misalnya: '
-                . 'DEMO_PASSWORD=... php artisan db:seed --class=DemoDataSeeder --force'
+                . 'DEMO_PASSWORD=... php artisan db:seed --class=' . class_basename(static::class) . ' --force'
             );
         }
 
@@ -232,24 +254,6 @@ class DemoDataSeeder extends Seeder
             ]);
         }
 
-        $personil = [
-            // [nama, jabatan, telepon, departemen]
-            ['Rahmat Hidayat', 'Fire Watcher', '0812-0000-0101', 'HSE'],
-            ['Dedi Kurniawan', 'Petugas Gas Test', '0812-0000-0102', 'HSE'],
-            ['Eko Prasetyo', 'Teknisi Listrik', '0812-0000-0103', 'Maintenance'],
-            ['Yusuf Siregar', 'Scaffolder', '0812-0000-0104', 'Maintenance'],
-            ['Hendra Saputra', 'Petugas Proteksi Radiasi', '0812-0000-0105', 'Quality Control'],
-            ['Joko Purnomo', 'Rigger', '0812-0000-0106', 'Engineering'],
-        ];
-        // Linked to a department only where that department already exists.
-        $departemen = MasterDepartemen::pluck('id', 'nama');
-        foreach ($personil as [$nama, $jabatan, $telepon, $dept]) {
-            MasterPersonil::create([
-                'nama' => $prefix . $nama, 'jabatan' => $jabatan, 'telepon' => $telepon,
-                'departemen_id' => $departemen[$dept] ?? null,
-            ]);
-        }
-
         // The RWP form picks its equipment from this list.
         $peralatan = [
             // [nama, tipe, spesifikasi]
@@ -282,36 +286,6 @@ class DemoDataSeeder extends Seeder
         ];
         foreach ($bahaya as [$nama, $kategori, $deskripsi]) {
             MasterBahaya::create(['nama' => $prefix . $nama, 'kategori' => $kategori, 'deskripsi' => $deskripsi]);
-        }
-
-        // Levels follow the JSA risk matrix: Rendah, Sedang, Tinggi, Ekstrim.
-        $risiko = [
-            // [nama, tingkat, deskripsi]
-            ['Luka ringan', 'Rendah', 'Lecet atau memar yang cukup ditangani dengan P3K'],
-            ['Gangguan pendengaran', 'Sedang', 'Paparan bising terus-menerus tanpa pelindung telinga'],
-            ['Luka bakar', 'Sedang', 'Terkena percikan las, permukaan panas, atau steam'],
-            ['Tersengat listrik', 'Tinggi', 'Kontak dengan bagian bertegangan yang belum diisolasi'],
-            ['Jatuh dari ketinggian', 'Tinggi', 'Jatuh dari scaffolding, tangga, atau atap'],
-            ['Kebakaran atau ledakan', 'Ekstrim', 'Uap atau gas mudah terbakar tersulut pekerjaan panas'],
-            ['Sesak napas di ruang terbatas', 'Ekstrim', 'Kadar oksigen rendah atau gas beracun di dalam tangki'],
-        ];
-        foreach ($risiko as [$nama, $tingkat, $deskripsi]) {
-            MasterRisiko::create(['nama' => $prefix . $nama, 'tingkat' => $tingkat, 'deskripsi' => $deskripsi]);
-        }
-
-        $checklist = [
-            // [permit type, kategori, item]
-            ['gwp', 'Umum', 'Area kerja dibarikade dan diberi rambu'],
-            ['hwp', 'Persiapan', 'APAR tersedia di lokasi kerja'],
-            ['hwp', 'Persiapan', 'Bahan mudah terbakar sudah dipindahkan dari area'],
-            ['cse', 'Gas test', 'Kadar oksigen dan gas sudah diukur sebelum masuk'],
-            ['cse', 'Penyelamatan', 'Petugas siaga berada di lubang masuk'],
-            ['whp', 'Peralatan', 'Scaffolding sudah diperiksa dan diberi tag'],
-            ['whp', 'APD', 'Full body harness terkait ke anchor'],
-            ['elp', 'Isolasi', 'Breaker dikunci dan diberi tag (LOTO)'],
-        ];
-        foreach ($checklist as [$type, $kategori, $item]) {
-            MasterChecklist::create(['permit_type' => $type, 'kategori' => $kategori, 'item' => $prefix . $item]);
         }
 
         // The Safety Patrol form picks its category from this list.
@@ -724,6 +698,7 @@ class DemoDataSeeder extends Seeder
                 'tanggal' => $this->clock->toDateString(),
                 'waktu' => '09:00',
                 'lokasi' => $lokasi,
+                'kategori' => self::MASTER_PREFIX . 'Housekeeping',
                 'observer' => $this->users[$reporter]->name,
                 'auditee' => 'Tim operasi ' . $lokasi,
                 'leader' => 'Leader shift 1',
@@ -737,11 +712,13 @@ class DemoDataSeeder extends Seeder
                 'due_date' => $this->clock->copy()->addDays(3)->toDateString(),
             ])['id'];
 
-            $behaviorId = $this->controller(SafetyBehaviorController::class, $reporter, 'store', [
+            // Contractors report behavior observations too (not safety patrol).
+            $observer = $i === 0 ? 'kontraktor' : $reporter;
+            $behaviorId = $this->controller(SafetyBehaviorController::class, $observer, 'store', [
                 'tanggal' => $this->clock->toDateString(),
                 'waktu' => '10:00',
                 'lokasi' => $lokasi,
-                'observer' => $this->users[$reporter]->name,
+                'observer' => $this->users[$observer]->name,
                 'auditee' => 'Operator ' . $lokasi,
                 'kasubag' => $this->users['kasubag']->name,
                 'observation_data' => json_encode([

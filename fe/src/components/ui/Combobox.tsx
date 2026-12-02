@@ -19,6 +19,8 @@ interface ComboboxProps {
    * Resolves to the value to select; a rejection's message is shown in the list.
    */
   onCreate?: (label: string) => Promise<string>;
+  /** The verb on the add row: "Tambah" saves a new option, "Pakai" only uses the typed text. */
+  createVerb?: string;
   placeholder?: string;
   /** Shown on the button when the value is not among the options (an older, removed option). */
   fallbackLabel?: string;
@@ -49,7 +51,7 @@ const normalize = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase
  * live inside modals, scroll areas and tables that would clip it.
  */
 export default function Combobox({
-  options, value, onChange, onCreate,
+  options, value, onChange, onCreate, createVerb = 'Tambah',
   placeholder = 'Pilih...', fallbackLabel,
   disabled, loading, required, id, size = 'md', className,
 }: ComboboxProps) {
@@ -273,7 +275,7 @@ export default function Combobox({
               value={query}
               onChange={(e) => { setQuery(e.target.value); setActive(0); setError(''); }}
               onKeyDown={onKeyDown}
-              placeholder={onCreate ? 'Cari atau ketik pilihan baru...' : 'Cari...'}
+              placeholder={onCreate ? (createVerb === 'Tambah' ? 'Cari atau ketik pilihan baru...' : 'Cari atau ketik sendiri...') : 'Cari...'}
               aria-label="Cari pilihan"
               aria-controls={listId}
               autoComplete="off"
@@ -305,7 +307,7 @@ export default function Combobox({
                     {creating
                       ? <Loader2 size={13} className="shrink-0 animate-spin" />
                       : <Plus size={13} className="shrink-0" />}
-                    <span className="truncate">Tambah &ldquo;{query.trim().replace(/\s+/g, ' ')}&rdquo;</span>
+                    <span className="truncate">{createVerb} &ldquo;{query.trim().replace(/\s+/g, ' ')}&rdquo;</span>
                   </div>
                 );
               }

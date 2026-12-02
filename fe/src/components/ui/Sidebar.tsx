@@ -25,6 +25,7 @@ import {
   Activity,
   ShieldAlert,
   Clock,
+  GraduationCap,
 } from 'lucide-react';
 
 interface SubMenuItem {
@@ -50,9 +51,11 @@ const mainMenus = [
   { label: 'Permit / Izin Kerja', icon: <FileText size={20} />, href: '/permit', roles: ['admin', 'user', 'supervisor', 'kasubag'] },
   { label: 'Insiden', icon: <ShieldAlert size={20} />, href: '/insiden', roles: ['admin', 'kasubag'] },
   { label: 'Man Hours', icon: <Clock size={20} />, href: '/man-hours', roles: ['admin', 'kasubag'] },
-  // Every employee reports safety patrol and behavior; contractor accounts do not.
+  // Every employee reports safety patrol; contractor accounts do not.
   { label: 'Safety Patrol', icon: <ClipboardCheck size={20} />, href: '/safety-patrol', employeesOnly: true },
-  { label: 'Safety Behavior', icon: <Activity size={20} />, href: '/safety-behavior', employeesOnly: true },
+  // Behavior observations are open to everyone with an account, contractors included.
+  { label: 'Safety Behavior', icon: <Activity size={20} />, href: '/safety-behavior' },
+  { label: 'Safety Induction', icon: <GraduationCap size={20} />, href: '/safety-induction', roles: ['admin'] },
   { label: 'HSSE KPI Performance', icon: <BarChart3 size={20} />, href: '/hse-kpi-performance', roles: ['admin'] },
 ];
 

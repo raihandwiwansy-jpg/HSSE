@@ -35,6 +35,14 @@ return [
             'root' => storage_path('app'),
         ],
 
+        // Files only signed-in admins may open (contract pages of account
+        // requests). Nothing here is reachable through the web server; on the
+        // production server this folder is its own Docker volume.
+        'private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private'),
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

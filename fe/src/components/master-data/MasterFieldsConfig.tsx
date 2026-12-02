@@ -281,14 +281,11 @@ export default function MasterFieldsConfig() {
                   className={inputCls}
                 >
                   <option value="">-- Tidak ada --</option>
-                  <option value="departemen">Departemen</option>
-                  <option value="personil">Personil</option>
+                  <option value="departemen">Departemen (InTes)</option>
+                  <option value="lokasi">Lokasi</option>
                   <option value="peralatan">Peralatan</option>
                   <option value="bahaya">Bahaya</option>
-                  <option value="risiko">Risiko</option>
-                  <option value="checklist">Checklist</option>
-                  <option value="shift">Shift</option>
-                  <option value="lokasi">Lokasi</option>
+                  <option value="kategori-patrol">Kategori Patrol</option>
                   <option value="apd">APD</option>
                 </select>
               </div>

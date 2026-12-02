@@ -226,7 +226,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Karyawan masuk lewat portal InTes; form di atas untuk akun kontraktor dari Admin HSE. */}
+          {/* Karyawan masuk lewat portal InTes; form di atas untuk akun kontraktor. */}
           <div className="mt-5 space-y-2">
             <a
               href={process.env.NEXT_PUBLIC_PORTAL_URL || 'https://portal.inl.co.id'}
@@ -235,8 +235,16 @@ export default function LoginPage() {
               <Shield size={16} /> Masuk lewat Portal InTes
             </a>
             <p className={`text-[11px] text-center leading-relaxed ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-              Karyawan masuk lewat Portal InTes. Kontraktor memakai email dan password dari Admin HSE.
+              Karyawan masuk lewat Portal InTes. Kontraktor masuk dengan email dan password akunnya.
             </p>
+          </div>
+
+          <div className={`mt-5 rounded-xl border p-3.5 text-center ${isDark ? 'border-slate-800 bg-slate-800/30' : 'border-slate-200 bg-slate-50'}`}>
+            <p className={`text-xs ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Kontraktor belum punya akun?</p>
+            <div className="mt-2 flex flex-col sm:flex-row items-center justify-center gap-x-4 gap-y-1.5 text-xs font-semibold">
+              <Link href="/register" className="text-blue-600 dark:text-blue-400 hover:underline">Daftar akun kontraktor</Link>
+              <Link href="/register/status" className={`hover:underline ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Cek status permintaan</Link>
+            </div>
           </div>
 
           <div className="mt-6 text-center">

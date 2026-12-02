@@ -251,7 +251,7 @@ export default function DashboardPage() {
               <div className="text-xl sm:text-2xl font-black text-gray-800 dark:text-white">
                 {rd?.stats?.total_manpower ?? '-'}
               </div>
-              <p className="text-[10px] text-gray-400 mt-1">Karyawan Terdaftar</p>
+              <p className="text-[10px] text-gray-400 mt-1">Karyawan aktif di InTes</p>
             </div>
             
             <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-4 flex flex-col justify-between shadow-sm">

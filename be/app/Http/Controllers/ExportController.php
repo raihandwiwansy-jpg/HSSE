@@ -17,7 +17,6 @@ use App\Models\Insiden;
 use App\Models\GwpPermit;
 use App\Models\Jsa;
 use App\Models\Apd;
-use App\Models\Karyawan;
 use App\Models\CsePermit;
 use App\Models\HwpPermit;
 use App\Models\WhpPermit;
@@ -150,27 +149,6 @@ class ExportController extends Controller
     public function exportApdExcel(Request $request) { return $this->apdExcel($request); }
     public function exportApdPdf(Request $request) { return $this->apdPdf($request); }
 
-    public function karyawanPdf(Request $request)
-    {
-        $query = Karyawan::query();
-        if ($request->search) {
-            $query->where(function ($q) use ($request) {
-                $q->where('nama', 'like', "%{$request->search}%")
-                  ->orWhere('nik', 'like', "%{$request->search}%");
-            });
-        }
-        $data = $query->orderBy('nama')->get();
-
-        $pdf = Pdf::loadView('exports.karyawan-pdf', ['data' => $data]);
-        $pdf->setPaper('a4', 'landscape');
-        return $pdf->download('karyawan-' . now()->format('Y-m-d') . '.pdf');
-    }
-
-    public function karyawanExcel(Request $request)
-    {
-        $filename = 'karyawan-' . now()->format('Y-m-d') . '.xlsx';
-        return Excel::download(new \App\Exports\KaryawanExport($request->search), $filename);
-    }
 
     // ==================== NEW EXPORT METHODS (CSE, HWP, WHP, ELP, EWP, LWP, RWP) ====================
 
@@ -497,13 +475,6 @@ class ExportController extends Controller
         return $pdf->download('apd-' . $id . '.pdf');
     }
 
-    public function karyawanSinglePdf($id)
-    {
-        $data = Karyawan::findOrFail($id);
-        $pdf = Pdf::loadView('exports.karyawan-single-pdf', ['data' => $data]);
-        $pdf->setPaper('a4', 'portrait');
-        return $pdf->download('karyawan-' . $id . '.pdf');
-    }
 
     // ==================== UPLOAD HANDLING ====================
 

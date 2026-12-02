@@ -8,8 +8,8 @@ use App\Models\HwpPermit;
 use App\Models\CsePermit;
 use App\Models\Jsa;
 use App\Models\Apd;
-use App\Models\Karyawan;
 use App\Models\User;
+use App\Services\PortalService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -149,7 +149,7 @@ class DashboardController extends Controller
             'insiden_pending' => (clone $insidenQuery)->where('status', 'pending')->count(),
             'total_gwp_aktif' => (clone $gwpQuery)->whereIn('status', ['approved', 'submitted'])->count(),
             'total_apd' => Apd::count(),
-            'total_karyawan' => Karyawan::count(),
+            'total_karyawan' => $this->totalKaryawan(),
         ], 'Stats berhasil diambil');
     }
 
@@ -206,7 +206,7 @@ class DashboardController extends Controller
         $hariKerjaBulanIni = now()->day;
 
         $totalManhours = (int) \App\Models\ManHoursLog::sum('jumlah_jam');
-        $totalKaryawan = Karyawan::count();
+        $totalKaryawan = $this->totalKaryawan();
 
         $lastAccident = Insiden::where('jenis', 'kecelakaan')
             ->latest('tanggal_kejadian')
@@ -269,6 +269,12 @@ class DashboardController extends Controller
      * Helper to compute comprehensive metrics for a given period
      * Periods supported: 'this_month', 'last_month', 'last_year', 'all_time'
      */
+    /** Headcount is the number of active employees in InTes; 0 when the portal cannot be reached. */
+    private function totalKaryawan(): int
+    {
+        return (int) (app(PortalService::class)->employeeCount() ?? 0);
+    }
+
     private function getDashboardMetricsForPeriod($periodType)
     {
         $monthMap = [
@@ -348,7 +354,7 @@ class DashboardController extends Controller
         // ========== MAN HOURS & MANPOWER ==========
         $totalSafeManhours = 0;
         $totalManpower = 0;
-        $karyawanTotal = Karyawan::count();
+        $karyawanTotal = $this->totalKaryawan();
 
         if ($targetYear && $targetMonth) {
             $monthName = $monthMap[$targetMonth];
@@ -531,7 +537,7 @@ class DashboardController extends Controller
             'total_jsa' => (clone $jsaQuery)->count(),
             'total_apd' => Apd::count(),
             'apd_stok_habis' => Apd::where('stok', '<=', 0)->count(),
-            'total_karyawan' => Karyawan::count(),
+            'total_karyawan' => $this->totalKaryawan(),
         ];
 
         if ($user->role === 'admin') {
@@ -634,7 +640,7 @@ class DashboardController extends Controller
         }
 
         // EVERY ROLE GETS THE SAME COMPANY-WIDE DATA
-        $stats['total_manpower'] = Karyawan::count();
+        $stats['total_manpower'] = $this->totalKaryawan();
         $stats['safe_man_hours'] = (float) \App\Models\MonthlyManHour::sum(DB::raw('(normal_jam_inl + normal_jam_kontraktor + normal_jam_outsourcing + overtime_inl + overtime_kontraktor + overtime_outsourcing) - cuti_sakit'));
         $stats['total_incident'] = Insiden::count();
         $stats['near_miss'] = Insiden::where('jenis', 'near_miss')->count();

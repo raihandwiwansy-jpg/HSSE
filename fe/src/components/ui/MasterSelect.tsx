@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Combobox from '@/components/ui/Combobox';
 import { useAuth } from '@/hooks/useAuth';
 import { useMasterData } from '@/hooks/useMasterData';
-import { canAddMasterOption, masterDataApi, type MasterItem } from '@/lib/api/masterData';
+import { allowsFreeText, canAddMasterOption, masterDataApi, type MasterItem } from '@/lib/api/masterData';
 
 interface Props {
   masterType: string;
@@ -27,7 +27,8 @@ const labelOf = (row: MasterItem) => String(row.nama || row.name || row.item || 
 /**
  * A dropdown fed by one master list. It can be searched, and where the user
  * is allowed to (see canAddMasterOption) a missing option can be added on the
- * spot. The form stores the option's name, not its id.
+ * spot. Departments come from InTes and take free text instead (a contractor
+ * types a company name). The form stores the option's name, not its id.
  */
 export default function MasterSelect({
   masterType, value, onChange,
@@ -56,12 +57,19 @@ export default function MasterSelect({
     }
   };
 
+  // Where free text is allowed, the typed name is used as it is and nothing is saved.
+  const freeText = creatable && allowsFreeText(masterType);
+  const onCreate = freeText
+    ? async (label: string) => label
+    : creatable && canAddMasterOption(masterType, user?.role) ? create : undefined;
+
   return (
     <Combobox
       options={items}
       value={value}
       onChange={onChange}
-      onCreate={creatable && canAddMasterOption(masterType, user?.role) ? create : undefined}
+      onCreate={onCreate}
+      createVerb={freeText ? 'Pakai' : 'Tambah'}
       placeholder={loading ? 'Memuat...' : placeholder}
       fallbackLabel={value}
       disabled={disabled}

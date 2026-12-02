@@ -57,7 +57,7 @@ export default function SafetyBehaviorListPage() {
         </div>
         <div className="flex items-center gap-2">
 
-          {user && user.tipe_akun !== 'kontraktor' && (
+          {user && (
             <Button onClick={() => router.push('/safety-behavior/create')} size="sm" className="shadow-lg shadow-blue-500/20">
               <Plus size={16} /> Buat Laporan Baru
             </Button>

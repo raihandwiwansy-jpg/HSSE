@@ -1,22 +1,25 @@
 'use client';
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { redirect } from 'next/navigation';
 import {
-  Database, Users, Contact, ShieldCheck, MapPin, List,
+  Database, Users, UserPlus, ShieldCheck, MapPin, List,
 } from 'lucide-react';
+import { getAccountRequestCounts } from '@/lib/api/accountRequests';
+import AccountRequestsTab from '@/components/settings/AccountRequestsTab';
 import MasterUsersTab from '@/components/settings/MasterUsersTab';
-import MasterKaryawanTab from '@/components/settings/MasterKaryawanTab';
 import MasterApdTab from '@/components/settings/MasterApdTab';
 import MasterLokasiTab from '@/components/settings/MasterLokasiTab';
 import MasterReferensiTab from '@/components/settings/MasterReferensiTab';
 
-type MasterSub = 'users' | 'karyawan' | 'apd' | 'lokasi' | 'referensi';
+// Employees are not kept here: they come from InTes and get an account on first login.
+type MasterSub = 'users' | 'permintaan' | 'apd' | 'lokasi' | 'referensi';
 
 const masterSubTabs = [
   { key: 'users' as MasterSub, label: 'Users', icon: <Users size={16} /> },
-  { key: 'karyawan' as MasterSub, label: 'Karyawan', icon: <Contact size={16} /> },
+  { key: 'permintaan' as MasterSub, label: 'Permintaan Akun', icon: <UserPlus size={16} /> },
   { key: 'apd' as MasterSub, label: 'APD', icon: <ShieldCheck size={16} /> },
   { key: 'lokasi' as MasterSub, label: 'Lokasi', icon: <MapPin size={16} /> },
   { key: 'referensi' as MasterSub, label: 'Referensi', icon: <List size={16} /> },
@@ -25,6 +28,13 @@ const masterSubTabs = [
 export default function MasterDataPage() {
   const { user, loading } = useAuth();
   const [activeMasterTab, setActiveMasterTab] = useState<MasterSub>('users');
+  // Contractor account requests waiting for a decision, shown on the tab.
+  const { data: requestCounts } = useQuery({
+    queryKey: ['account-request-counts'],
+    queryFn: getAccountRequestCounts,
+    enabled: user?.role === 'admin',
+  });
+  const waiting = requestCounts?.pending || 0;
 
   if (loading) return <div>Loading...</div>;
 
@@ -60,6 +70,11 @@ export default function MasterDataPage() {
               >
                 <span className={activeMasterTab === tab.key ? 'text-blue-500' : 'text-gray-400'}>{tab.icon}</span>
                 {tab.label}
+                {tab.key === 'permintaan' && waiting > 0 && (
+                  <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center" aria-label={`${waiting} menunggu`}>
+                    {waiting}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -67,7 +82,7 @@ export default function MasterDataPage() {
 
         <div>
           {activeMasterTab === 'users' && <MasterUsersTab />}
-          {activeMasterTab === 'karyawan' && <MasterKaryawanTab />}
+          {activeMasterTab === 'permintaan' && <AccountRequestsTab />}
           {activeMasterTab === 'apd' && <MasterApdTab />}
           {activeMasterTab === 'lokasi' && <MasterLokasiTab />}
           {activeMasterTab === 'referensi' && <MasterReferensiTab />}

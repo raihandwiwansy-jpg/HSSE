@@ -409,6 +409,8 @@ export interface SafetyPatrol {
   tanggal: string;
   waktu?: string;
   lokasi: string;
+  /** Picked from Master Data > Referensi > Kategori Patrol. */
+  kategori?: string | null;
   observer?: string;
   auditee?: string;
   leader?: string;

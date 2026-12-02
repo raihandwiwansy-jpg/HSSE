@@ -46,11 +46,7 @@ class SafetyBehaviorController extends Controller
 
     public function store(Request $request)
     {
-        // Every employee may report, whatever their role. Contractors may not.
-        if ($request->user()->tipe_akun === 'kontraktor') {
-            return $this->error('Akun kontraktor tidak dapat mengisi safety behavior', 403);
-        }
-
+        // Anyone with an account may report an observation, contractors included.
         $validated = $request->validate([
             'tanggal' => 'required|date',
             'waktu' => 'nullable',
